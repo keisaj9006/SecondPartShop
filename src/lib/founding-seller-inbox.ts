@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile, requireUser } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { RuntimeUserDatabase } from "@/lib/supabase/runtime-user.types";
 
 // Configure with verified account UUIDs. Email addresses are editable.
 export async function openFoundingSellerInbox() {
@@ -17,5 +18,5 @@ export async function openFoundingSellerInbox() {
   redirect("/account?error=founding-seller-inbox-access-required");
  }
 
- return { isAdmin, client: createSupabaseAdminClient() };
+ return { isAdmin, client: createSupabaseAdminClient<RuntimeUserDatabase>() };
 }
