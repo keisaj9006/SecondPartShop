@@ -158,7 +158,7 @@ begin
  return query
    select p.id,p_quantity,price.subtotal,price.buyer_fee,delivery.amount,price.total,
      (price.allowed and p.stock>=p_quantity and
-      (p_delivery_method<>'collection' or p.collection_available) and public.seller_checkout_ready(p.seller_id))
+      (p_delivery_method<>'collection' or p.collection_available))
    from public.parts p
    cross join lateral (select case when p_delivery_method='shipping' or
      (p_delivery_method='cheapest' and not p.collection_available) then p.shipping_pence else 0 end as amount) delivery

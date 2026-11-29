@@ -27,7 +27,7 @@ test('quotes, approval, first publication and immutable checkout snapshots', asy
   create table order_items(id uuid primary key default gen_random_uuid(),order_id uuid,part_id uuid,seller_id uuid,quantity integer,unit_price_pence integer,fulfilment_status text,delivery_method text,shipping_pence integer,platform_fee_pence integer,seller_net_pence integer,payout_status text);
   create table order_events(order_id uuid,order_item_id uuid,actor_profile_id uuid,event_type text,to_status text,metadata jsonb);
   create table account_deletion_requests(profile_id uuid,target_profile_id uuid,status text,attempt_count integer);
-  create function public.seller_checkout_ready(uuid) returns boolean language sql as $$select true$$;
+  create function public.seller_checkout_ready(uuid) returns boolean language sql as $$select coalesce(current_setting('app.test_payout_ready',true),'true')::boolean$$;
   insert into auth.users values ('${owner}','seller@example.invalid',now());
   insert into sellers values ('${seller}','${owner}','Demo Motor Parts','business',null);
   insert into founding_seller_applications values ('${application}','seller@example.invalid','new');
@@ -68,6 +68,14 @@ test('quotes, approval, first publication and immutable checkout snapshots', asy
  assert.deepEqual(await firstDate(),first);
  await login(buyer);
  await assert.rejects(pilotStatus(),/Administrator access/);
+ await db.exec("set app.test_payout_ready='false'; set role anon");
+ const publicQuote=await quote();
+ assert.deepEqual([publicQuote.available,publicQuote.buyer_service_fee_pence,publicQuote.total_pence],[true,990,31990]);
+ await db.exec('reset role; set role authenticated');
+ await assert.rejects(reserve(),/not ready to receive marketplace payouts/i);
+ await db.exec("reset role; set app.test_payout_ready='true'");
+ assert.equal((await row('select stock from parts where id=$1',[part])).stock,100);
+
  for(const [unit,qty,ship,fee,total,net] of [
   [30000,1,1000,990,31990,31000],[5000,2,500,490,10990,10500],
   [100,1,0,149,249,100],[10000,1,0,490,10490,10000],[10001,1,0,490,10491,10001]
