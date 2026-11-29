@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft,ExternalLink,Mail,Phone,Rocket } from "lucide-react";
 import { Header } from "@/components/header";
-import { requireAdmin } from "@/lib/auth";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { openFoundingSellerInbox } from "@/lib/founding-seller-inbox";
 import { updateFoundingSellerApplication } from "./actions";
 
 export const dynamic="force-dynamic";
@@ -12,13 +11,12 @@ const statuses=["all","new","contacted","qualified","invited","onboarding","acti
 type StatusFilter=(typeof statuses)[number];
 
 export default async function FoundingSellerAdminPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
- await requireAdmin("/admin/founding-sellers");
+ const { client: supabase, isAdmin } = await openFoundingSellerInbox();
  const params=await searchParams;
  const requested=first(params.status)??"all";
  const status=(statuses.includes(requested as StatusFilter)?requested:"all") as StatusFilter;
  const page=pageNumber(first(params.page));
  const pageSize=30;
- const supabase=await createSupabaseServerClient();
  let query=supabase.from("founding_seller_applications")
   .select("id,contact_name,email,phone,business_name,business_kind,postcode,website_url,existing_channels,estimated_active_parts,import_interest,notes,source,status,admin_note,created_at",{count:"exact"})
   .order("created_at",{ascending:false})
@@ -39,8 +37,8 @@ export default async function FoundingSellerAdminPage({searchParams}:{searchPara
  };
 
  return <><Header/><main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-  <Link href="/admin/moderation" className="inline-flex items-center gap-2 text-sm font-black"><ArrowLeft size={15}/>Marketplace moderation</Link>
-  <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.18em] text-[#287154]"><Rocket size={15}/>Acquisition CRM</p><h1 className="mt-2 text-4xl font-black tracking-[-.045em]">Founding Seller pipeline</h1><p className="mt-2 text-[#63706a]">Applications from breakers, ATFs, garages and parts businesses before account activation.</p></div><div className="flex flex-wrap items-center gap-2"><Link href="/admin/seller-prospects" className="rounded-full border border-black/15 bg-white px-4 py-2.5 text-sm font-black">Outbound prospect CRM</Link><span className="rounded-full bg-[#eef1eb] px-3 py-1.5 text-sm font-black">{count??items.length} lead{(count??items.length)===1?"":"s"}</span></div></div>
+  {isAdmin&&<Link href="/admin/moderation" className="inline-flex items-center gap-2 text-sm font-black"><ArrowLeft size={15}/>Marketplace moderation</Link>}
+  <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.18em] text-[#287154]"><Rocket size={15}/>Acquisition CRM</p><h1 className="mt-2 text-4xl font-black tracking-[-.045em]">Founding Seller pipeline</h1><p className="mt-2 text-[#63706a]">Applications from breakers, ATFs, garages and parts businesses before account activation.</p></div><div className="flex flex-wrap items-center gap-2">{isAdmin&&<Link href="/admin/seller-prospects" className="rounded-full border border-black/15 bg-white px-4 py-2.5 text-sm font-black">Outbound prospect CRM</Link>}<span className="rounded-full bg-[#eef1eb] px-3 py-1.5 text-sm font-black">{count??items.length} lead{(count??items.length)===1?"":"s"}</span></div></div>
   <nav className="mt-6 flex flex-wrap gap-2">{statuses.map(value=><Link key={value} href={filterHref(value)} className={`rounded-full px-3 py-2 text-xs font-black capitalize ${status===value?"bg-[#173c31] text-white":"border border-black/15 bg-white"}`}>{value.replaceAll("_"," ")}</Link>)}</nav>
 
   {items.length?<div className="mt-6 grid gap-4">{items.map(item=><article key={item.id} className="rounded-3xl border border-black/10 bg-white p-5 sm:p-6">
