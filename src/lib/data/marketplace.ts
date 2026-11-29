@@ -1,4 +1,6 @@
 import "server-only";
+import { getBuyerQuotes } from "@/lib/data/buyer-quotes";
+import type { BuyerQuote } from "@/lib/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabasePublicServerClient } from "@/lib/supabase/public-server";
 import { unstable_cache } from "next/cache";
@@ -38,7 +40,7 @@ const categoryFrom=(c:RawCategory):Category=>({id:c.id,parentId:c.parent_id,name
 const vehicleFrom=(v:RawVehicle):Vehicle=>({id:v.id,make:v.make,model:v.model,generation:v.generation,year:v.year,engine:v.engine,engineCode:v.engine_code,fuelType:v.fuel_type,gearboxFamily:v.gearbox_family,gearboxCode:v.gearbox_code,dataStatus:v.data_status,sourceReference:v.source_reference});
 const sellerFrom=(s:RawSeller):Seller=>({id:s.id,ownerId:s.owner_id,businessName:s.business_name,slug:s.slug,location:s.location,postcode:s.postcode??null,description:s.description,verified:Boolean(s.verified_at),sellerType:s.seller_type,businessKind:s.business_kind});
 const publicImageUrl=(path:string)=>`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/part-images/${path.split("/").map(encodeURIComponent).join("/")}`;
-function listingFrom(row:RawListing):Listing{const category=one(row.categories);const seller=one(row.sellers);const images:ListingImage[]=(row.part_images??[]).sort((a,b)=>a.position-b.position).map(i=>({id:i.id,url:publicImageUrl(i.storage_path),alt:i.alt_text,position:i.position}));const fitments:Fitment[]=(row.part_fitments??[]).flatMap(f=>{const v=f.vehicles?one(f.vehicles):null;return v?[{vehicle:vehicleFrom(v),notes:f.notes}]:[];});return {id:row.id,sellerId:row.seller_id,categoryId:row.category_id,donorVehicleId:row.donor_vehicle_id,sourceChannel:row.source_channel,sourceExternalId:row.source_external_id,importBatchId:row.import_batch_id,slug:row.slug,title:row.title,description:row.description,manufacturer:row.manufacturer,partNumber:row.part_number,oemNumber:row.oem_number,gearboxFamily:row.gearbox_family,gearboxCode:row.gearbox_code,condition:row.condition,pricePence:row.price_pence,shippingPence:row.shipping_pence,stock:row.stock,status:row.status,dispatchDays:row.dispatch_days,testingStatus:row.testing_status,warrantyDays:row.warranty_days,conditionNotes:row.condition_notes,damageNotes:row.damage_notes,collectionAvailable:row.collection_available,deliveryDaysMin:row.delivery_days_min,deliveryDaysMax:row.delivery_days_max,category:categoryFrom(category),seller:sellerFrom(seller),images,fitments};}
+function listingFrom(row:RawListing,buyerQuote:BuyerQuote|null=null):Listing{const category=one(row.categories);const seller=one(row.sellers);const images:ListingImage[]=(row.part_images??[]).sort((a,b)=>a.position-b.position).map(i=>({id:i.id,url:publicImageUrl(i.storage_path),alt:i.alt_text,position:i.position}));const fitments:Fitment[]=(row.part_fitments??[]).flatMap(f=>{const v=f.vehicles?one(f.vehicles):null;return v?[{vehicle:vehicleFrom(v),notes:f.notes}]:[];});return {buyerQuote,id:row.id,sellerId:row.seller_id,categoryId:row.category_id,donorVehicleId:row.donor_vehicle_id,sourceChannel:row.source_channel,sourceExternalId:row.source_external_id,importBatchId:row.import_batch_id,slug:row.slug,title:row.title,description:row.description,manufacturer:row.manufacturer,partNumber:row.part_number,oemNumber:row.oem_number,gearboxFamily:row.gearbox_family,gearboxCode:row.gearbox_code,condition:row.condition,pricePence:row.price_pence,shippingPence:row.shipping_pence,stock:row.stock,status:row.status,dispatchDays:row.dispatch_days,testingStatus:row.testing_status,warrantyDays:row.warranty_days,conditionNotes:row.condition_notes,damageNotes:row.damage_notes,collectionAvailable:row.collection_available,deliveryDaysMin:row.delivery_days_min,deliveryDaysMax:row.delivery_days_max,category:categoryFrom(category),seller:sellerFrom(seller),images,fitments};}
 const failure=<T>(data:T,message:string,configured=true):DataResult<T>=>({data,error:message,configured});
 const compact=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,"");
 type ServerSupabase=Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -46,13 +48,16 @@ async function cardListingsFromRows(supabase:ServerSupabase,rows:unknown[]):Prom
  if(!rows.length)return [];
  const rawRows=rows as unknown as Array<Omit<RawListing,"part_images"|"part_fitments">>;
  const ids=rawRows.map(row=>row.id);
- const {data:images}=await supabase.from("part_images").select("id,part_id,storage_path,alt_text,position").in("part_id",ids).eq("position",0);
+ const [{data:images},quotes]=await Promise.all([
+  supabase.from("part_images").select("id,part_id,storage_path,alt_text,position").in("part_id",ids).eq("position",0),
+  getBuyerQuotes(supabase,ids)
+ ]);
  const covers=new Map((images??[]).map(image=>[image.part_id,image as RawCoverImage] as const));
  return rawRows.map(row=>listingFrom({
   ...row,
   part_images:covers.get(row.id)?[covers.get(row.id)!]:[],
   part_fitments:[]
- } as RawListing));
+ } as RawListing,quotes.get(row.id)));
 }
 
 type RawLeanListing=Omit<RawListing,"description"|"condition_notes"|"damage_notes"|"part_images"|"part_fitments">;
@@ -60,7 +65,10 @@ async function leanCardListingsFromRows(supabase:ServerSupabase,rows:unknown[]):
  if(!rows.length)return [];
  const rawRows=rows as unknown as RawLeanListing[];
  const ids=rawRows.map(row=>row.id);
- const {data:images}=await supabase.from("part_images").select("id,part_id,storage_path,alt_text,position").in("part_id",ids).eq("position",0);
+ const [{data:images},quotes]=await Promise.all([
+  supabase.from("part_images").select("id,part_id,storage_path,alt_text,position").in("part_id",ids).eq("position",0),
+  getBuyerQuotes(supabase,ids)
+ ]);
  const covers=new Map((images??[]).map(image=>[image.part_id,image as RawCoverImage] as const));
  return rawRows.map(row=>listingFrom({
   ...row,
@@ -69,7 +77,7 @@ async function leanCardListingsFromRows(supabase:ServerSupabase,rows:unknown[]):
   damage_notes:null,
   part_images:covers.get(row.id)?[covers.get(row.id)!]:[],
   part_fitments:[]
- } as RawListing));
+ } as RawListing,quotes.get(row.id)));
 }
 
 export async function getListings(filters:MarketplaceFilters={}):Promise<DataResult<Listing[]>>{
@@ -125,8 +133,10 @@ export async function getListings(filters:MarketplaceFilters={}):Promise<DataRes
  if(filters.ids?.length)query=query.in("id",filters.ids);
  const {data,error}=await query;
  if(error)return failure([],"Marketplace listings are temporarily unavailable.");
- const listings=(data??[]).map(row=>{
-  const item=listingFrom(row as unknown as RawListing);
+ const rows=(data??[]) as unknown as RawListing[];
+ const quotes=await getBuyerQuotes(supabase,rows.map(row=>row.id));
+ const listings=rows.map(row=>{
+  const item=listingFrom(row,quotes.get(row.id));
   return {...item,compatibility:hasVehicleContext?(compatibilityMap?.get(item.id)??compatibilityInfo("unverified")):null};
  });
  const searchRank=rankedIds?new Map(rankedIds.map((id,index)=>[id,index])):null;
@@ -555,7 +565,16 @@ export async function getSearchSuggestions(queryText:string):Promise<SearchSugge
  return {categories:categoryMatches,listings,numbers:[...numberMap.values()].slice(0,4),brands};
 }
 
-export async function getListingBySlug(slug:string):Promise<DataResult<Listing|null>>{if(!isSupabaseConfigured())return failure(null,"Connect Supabase to load this listing.",false);const supabase=await createSupabaseServerClient();const {data,error}=await supabase.from("parts").select(selectListing()).eq("slug",slug).eq("status","active").maybeSingle();if(error)return failure(null,"This listing is temporarily unavailable.");return {data:data?listingFrom(data as unknown as RawListing):null,error:null,configured:true};}
+export async function getListingBySlug(slug:string):Promise<DataResult<Listing|null>>{
+ if(!isSupabaseConfigured())return failure(null,"Connect Supabase to load this listing.",false);
+ const supabase=await createSupabaseServerClient();
+ const {data,error}=await supabase.from("parts").select(selectListing()).eq("slug",slug).eq("status","active").maybeSingle();
+ if(error)return failure(null,"This listing is temporarily unavailable.");
+ const row=data as unknown as RawListing|null;
+ if(!row)return {data:null,error:null,configured:true};
+ const quotes=await getBuyerQuotes(supabase,[row.id]);
+ return {data:listingFrom(row,quotes.get(row.id)),error:null,configured:true};
+}
 const loadCategories=unstable_cache(async():Promise<Category[]>=>{
  const supabase=createSupabasePublicServerClient();
  const {data,error}=await supabase.from("categories").select(categorySelect).order("sort_order").order("name");

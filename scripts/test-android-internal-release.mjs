@@ -181,3 +181,38 @@ test("Internal workflow policy requires the protected environment and fails clos
  assert.ok(validateInternalWorkflow(valid+"\n  push:\n    branches: [main]\n").length>0);
  assert.ok(validateInternalWorkflow(valid+"\n      - run: fastlane supply\n").length>0);
 });
+
+test("registered dispatcher builds the canonical production AAB from the release branch",()=>{
+ const workflow=file=>loadYaml(readFileSync(path.join(root,".github","workflows",file),"utf8"));
+ const dispatcher=workflow("android-release-check.yml");
+ assert.ok(dispatcher.on.workflow_dispatch.inputs.release_mode.options.includes("production"));
+ const job=dispatcher.jobs["build-production-aab"];
+ assert.equal(job.uses,"./.github/workflows/android-production-aab.yml");
+ assert.equal(job.if,"github.event_name == 'workflow_dispatch' && inputs.release_mode == 'production' && github.ref == 'refs/heads/rebuild-nextjs'");
+ assert.deepEqual(Object.keys(job.with).sort(),["version_code","version_name"]);
+ const release=workflow("android-production-aab.yml");
+ const build=release.jobs["build-production-aab"];
+ assert.equal(build.if,"github.ref == 'refs/heads/rebuild-nextjs'");
+ assert.equal(build.env.SECOND_PART_PRODUCTION_URL,"https://secondpart.elarviquedigital.co.uk");
+ assert.deepEqual(Object.keys(job.secrets).sort(),Object.keys(release.on.workflow_call.secrets).sort());
+ assert.ok(build.steps.some(step=>step.run?.includes("verify-android-bundle-identity.mjs")));
+});
+
+for(const [channel,origin,variable] of [
+ ["internal","https://second-part-shop-git-rebuild-nextjs-joannakwapis11-5369.vercel.app","SECOND_PART_INTERNAL_URL"],
+ ["preview","https://second-part-shop-git-rebuild-nextjs-joannakwapis11-5369.vercel.app","SECOND_PART_PREVIEW_URL"],
+ ["production","https://secondpart.elarviquedigital.co.uk","SECOND_PART_PRODUCTION_URL"]
+])test(`${channel} embeds an offline recovery page for its own origin`,()=>{
+ const directory=mkdtempSync(path.join(tmpdir(),"secondpart-android-recovery-"));
+ try{
+  writeFileSync(path.join(directory,"capacitor.config.json"),JSON.stringify({webDir:"mobile-shell"}));
+  const result=spawnSync(process.execPath,[path.join(root,`scripts/prepare-android-${channel}.mjs`)],{cwd:directory,encoding:"utf8",env:{...process.env,[variable]:origin}});
+  assert.equal(result.status,0,result.stderr);
+  const {server,webDir}=JSON.parse(readFileSync(path.join(directory,"capacitor.config.json"),"utf8"));
+  assert.equal(server.errorPath,"connection-error.html");
+  const html=readFileSync(path.join(directory,webDir,server.errorPath),"utf8");
+  assert.match(html,/Open marketplace/);
+  assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),[origin+"/",origin+"/account/orders"]);
+  assert.doesNotMatch(html,/<script|<form|src=/i);
+ }finally{rmSync(directory,{recursive:true,force:true});}
+});

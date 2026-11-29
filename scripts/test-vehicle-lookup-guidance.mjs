@@ -100,7 +100,7 @@ function textContent(value){
 const response=(payload,{ok=true,status=200}={})=>({ok,status,json:async()=>payload});
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-const baseProps={vehicles:[],selectedCatalogue:null,baseParams:{},compatibleOnly:true};
+const baseProps={registrationLookupAvailable:true,vehicles:[],selectedCatalogue:null,baseParams:{},compatibleOnly:true};
 
 function control(tree,{type,label,text}){
  const matches=nodes(tree).filter(node=>(type===undefined||node.type===type)&&(label===undefined||node.props?.["aria-label"]===label)&&(text===undefined||textContent(node)===text));
@@ -344,4 +344,22 @@ test("registration and legacy selections render actionable guidance without setu
  tree=renderFresh();
  assert.match(textContent(tree),/registration lookup is unavailable right now\. select your vehicle manually below\./i);
  assert.match(textContent(tree),/hide manual selection/i);
+});
+
+test("an unavailable registration provider opens a blank manual picker and keeps the fit option available",async()=>{
+ const runner=hookRunner();
+ const requests=[];
+ const {VehicleSelector}=moduleFrom(runner.react,{fetchImpl:async url=>{requests.push(url);return response({items:["FORD"]});}});
+ const props={...baseProps,registrationLookupAvailable:false,freshSelection:true,selectedCatalogue:{variantId:"old",year:2017,make:"BMW",modelFamily:"3 Series"}};
+ const render=()=>runner.render(VehicleSelector,props);
+ let tree=render();
+ assert.ok(!nodes(tree).some(node=>node.props.id==="registration"));
+ assert.doesNotMatch(textContent(tree),/Find my vehicle|Hide manual selection/);
+ assert.ok(nodes(tree).some(node=>node.props.label==="Make"&&node.props.value===""));
+ assert.ok(nodes(tree).some(node=>node.type==="input"&&node.props.type==="checkbox"));
+ runner.flushEffects();
+ await settle();
+ tree=render();
+ assert.deepEqual(requests,["/api/vehicle-catalogue?level=makes"]);
+ assert.equal(nodes(tree).find(node=>node.props.label==="Make").props.options[0].value,"FORD");
 });

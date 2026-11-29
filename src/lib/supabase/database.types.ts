@@ -1013,6 +1013,7 @@ export type Database = {
           release_eligible_at: string | null
           return_requested_at: string | null
           seller_id: string
+          seller_refunded_before_transfer_pence: number
           seller_net_pence: number
           shipping_pence: number
           tracking_carrier: string | null
@@ -1047,6 +1048,7 @@ export type Database = {
           release_eligible_at?: string | null
           return_requested_at?: string | null
           seller_id: string
+          seller_refunded_before_transfer_pence?: number
           seller_net_pence?: number
           shipping_pence?: number
           tracking_carrier?: string | null
@@ -1081,6 +1083,7 @@ export type Database = {
           release_eligible_at?: string | null
           return_requested_at?: string | null
           seller_id?: string
+          seller_refunded_before_transfer_pence?: number
           seller_net_pence?: number
           shipping_pence?: number
           tracking_carrier?: string | null
@@ -1159,6 +1162,7 @@ export type Database = {
           shipping_name: string | null
           shipping_pence: number
           status: string
+          buyer_service_fee_pence: number
           subtotal_pence: number
           total_pence: number
           updated_at: string
@@ -1182,6 +1186,7 @@ export type Database = {
           shipping_name?: string | null
           shipping_pence?: number
           status?: string
+          buyer_service_fee_pence?: number
           subtotal_pence?: number
           total_pence: number
           updated_at?: string
@@ -1205,6 +1210,7 @@ export type Database = {
           shipping_name?: string | null
           shipping_pence?: number
           status?: string
+          buyer_service_fee_pence?: number
           subtotal_pence?: number
           total_pence?: number
           updated_at?: string
@@ -2981,6 +2987,43 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_prepare_pilot_refund: {
+        Args: { p_case_id: string; p_request_id: string; p_parts: number | null; p_shipping: number | null; p_expected_refunded: number; p_notes: string; p_returnless: boolean }
+        Returns: Json
+      }
+      record_pilot_refund: {
+        Args: { p_id: string; p_refund_id?: string; p_reversal_id?: string; p_complete?: boolean }
+        Returns: boolean
+      }
+      admin_founding_seller_pilot_status: {
+        Args: { p_application_ids: string[] }
+        Returns: {
+          application_id: string
+          seller_id: string
+          first_publication_at: string | null
+          partner_decision: string | null
+        }[]
+      }
+      admin_enrol_founding_seller: {
+        Args: { p_application_id: string; p_seller_id: string }
+        Returns: undefined
+      }
+      admin_record_founding_seller_decision: {
+        Args: { p_seller_id: string; p_decision: string }
+        Returns: undefined
+      }
+      quote_listing_prices: {
+        Args: { p_part_ids: string[]; p_quantity?: number; p_delivery_method?: string }
+        Returns: {
+          part_id: string
+          quantity: number
+          subtotal_pence: number
+          buyer_service_fee_pence: number
+          shipping_pence: number
+          total_pence: number
+          available: boolean
+        }[]
+      }
       get_part_image_cleanup_queue: {
         Args: { p_limit?: number; p_storage_path?: string }
         Returns: { storage_path: string }[]

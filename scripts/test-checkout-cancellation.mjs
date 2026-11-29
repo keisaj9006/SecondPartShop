@@ -25,7 +25,7 @@ function fixture(options={}){
   }return query;
  },async rpc(name,args){
   state.events.push(name);
-  if(name==='prepare_checkout_order_v2')return {data:[{order_id:orderId,part_title:'Fixture',quantity:1,unit_price_pence:100,shipping_pence:0,checkout_expires_at:'2026-10-01T10:00:00Z'}],error:null};
+  if(name==='prepare_checkout_order_v2')return {data:[{order_id:orderId,part_title:'Fixture',quantity:1,unit_price_pence:100,total_pence:100,shipping_pence:0,checkout_expires_at:'2026-10-01T10:00:00Z'}],error:null};
   if(state.beforeCancel)state.beforeCancel(state);
   if(state.cancelError)return {data:null,error:{code:'offline'}};
   if(name==='cancel_checkout_order_if_session_matches'&&(state.order.buyer_id!==args.p_buyer_id||state.order.provider_checkout_session_id!==args.p_expected_session_id))return {data:false,error:null};
@@ -62,7 +62,7 @@ function fixture(options={}){
   }});
   return exports;
  }
- return {state,load,async cancel(mobile=false){return mobile?load('app/api/mobile/v1/orders/[orderId]/checkout/route').DELETE(new Request('https://preview.example.test'),{params:Promise.resolve({orderId})}):load('app/checkout/cancel/route').GET(new Request('https://preview.example.test/checkout/cancel?order='+orderId));},async start(mobile=false){state.order.provider_checkout_session_id=null;if(mobile)return load('app/api/mobile/v1/checkout/route').POST(new Request('https://preview.example.test',{method:'POST',body:JSON.stringify({partId:orderId})}));const form=new FormData();form.set('partId',orderId);return load('app/checkout/actions').startCheckout({},form);}};
+ return {state,load,async cancel(mobile=false){return mobile?load('app/api/mobile/v1/orders/[orderId]/checkout/route').DELETE(new Request('https://preview.example.test'),{params:Promise.resolve({orderId})}):load('app/checkout/cancel/route').GET(new Request('https://preview.example.test/checkout/cancel?order='+orderId));},async start(mobile=false){state.order.provider_checkout_session_id=null;if(mobile)return load('app/api/mobile/v1/checkout/route').POST(new Request('https://preview.example.test',{method:'POST',body:JSON.stringify({partId:orderId})}));const form=new FormData();form.set('partId',orderId);form.set('quotedTotalPence',String(state.quotedTotalPence??100));return load('app/checkout/actions').startCheckout({},form);}};
 }
 
 test('resume expired checkout cannot cancel a newer session or claim expired after CAS refusal',async()=>{
@@ -121,3 +121,11 @@ for(const mobile of [false,true]){
  test(label+' competing session attachment is not overwritten or cancelled',async()=>{const f=fixture({beforeAttach:state=>{state.order.provider_checkout_session_id='cs_new';}});await f.start(mobile);assert.equal(f.state.order.provider_checkout_session_id,'cs_new');assert.equal(f.state.stock,0);assert.equal(f.state.provider,'expired');});
  test(label+' confirmed attachment preserves stock and returns the payable URL',async()=>{const f=fixture();if(mobile){const r=await f.start(true);assert.equal(r.status,201);assert.equal((await r.json()).checkoutUrl,'https://checkout.example.test/session');}else await assert.rejects(f.start(false),/REDIRECT:https:\/\/checkout.example.test\/session/);assert.equal(f.state.order.provider_checkout_session_id,'cs_fixture');assert.equal(f.state.stock,0);assert.equal(f.state.expires,0);});
 }
+test('changing the quoted price releases the reservation before contacting Stripe',async()=>{
+ const f=fixture({quotedTotalPence:99});
+ const result=await f.start();
+ assert.match(result.message,/price has changed/);
+ assert.equal(f.state.order.payment_status,'cancelled');
+ assert.equal(f.state.order.provider_checkout_session_id,null);
+ assert.equal(f.state.stock,1);
+});

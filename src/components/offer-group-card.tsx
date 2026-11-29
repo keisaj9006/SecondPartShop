@@ -7,7 +7,7 @@ import { CompatibilityBadge } from "@/components/compatibility-badge";
 export function OfferGroupCard({group,contextQuery=""}:{group:OfferGroup;contextQuery?:string}){
  const first=group.listings[0];
  const sellers=new Set(group.listings.map(item=>item.sellerId)).size;
- const prices=group.listings.map(item=>item.pricePence);
+ const prices=group.listings.flatMap(item=>item.buyerQuote?[item.buyerQuote.totalPence]:[]);
  const lowest=prices.length?Math.min(...prices):0;
  const highest=prices.length?Math.max(...prices):lowest;
  const params=new URLSearchParams(contextQuery);
@@ -23,7 +23,7 @@ export function OfferGroupCard({group,contextQuery=""}:{group:OfferGroup;context
    <h3 className="mt-3 text-lg font-black tracking-tight">{first.title}</h3>
    <p className="mt-1.5 font-mono text-sm text-[#63706a]">{group.kind==="oem"?"OE/OEM":"Part"} {group.number}</p>
    <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#63706a]"><span className="inline-flex items-center gap-1"><MapPin size={13}/>Multiple seller locations</span>{group.listings.some(item=>item.collectionAvailable)&&<span>Collection option available</span>}</div>
-   <div className="mt-5 flex items-end justify-between gap-3 border-t border-black/8 pt-4"><div><p className="text-xs text-[#63706a]">From</p><span className="text-2xl font-black">£{(lowest/100).toLocaleString("en-GB",{minimumFractionDigits:2})}</span>{highest>lowest&&<p className="text-xs text-[#63706a]">to £{(highest/100).toLocaleString("en-GB",{minimumFractionDigits:2})}</p>}</div><Link href={href} className="rounded-full bg-[#173c31] px-4 py-2.5 text-sm font-black text-white">Compare offers</Link></div>
+   <div className="mt-5 flex items-end justify-between gap-3 border-t border-black/8 pt-4"><div>{prices.length>0?<><p className="text-xs text-[#63706a]">From, including mandatory charges</p><span className="text-2xl font-black">£{(lowest/100).toLocaleString("en-GB",{minimumFractionDigits:2})}</span>{highest>lowest&&<p className="text-xs text-[#63706a]">to £{(highest/100).toLocaleString("en-GB",{minimumFractionDigits:2})}</p>}</>:<span>Price currently unavailable</span>}</div><Link href={href} className="rounded-full bg-[#173c31] px-4 py-2.5 text-sm font-black text-white">Compare offers</Link></div>
   </div>
  </article>;
 }

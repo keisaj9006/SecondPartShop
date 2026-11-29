@@ -46,7 +46,7 @@ const unresolvedGarage={id:GARAGE,catalogueVariantId:null,registration:"AB12CDE"
 test("successful DVSA identity lookup submits a provider-backed Garage identity without a derivative",async()=>{
  const runner=hookRunner(),storageCalls={saves:[]};
  const {VehicleSelector}=selectorModule(runner,{lookupPayload:{registration:"AB12CDE",vehicle:{make:"FORD",model:"TRANSIT",year:2019,engineSizeSimple:1998,fuelType:"PETROL",colour:"GREY"}},saveResult:{ok:true,id:GARAGE,outcome:"created",catalogueVariantId:null,message:"Vehicle added to your Garage."},storageCalls});
- const props={vehicles:[],selectedCatalogue:null,baseParams:{q:"alternator"},compatibleOnly:true,signedIn:true};
+ const props={registrationLookupAvailable:true,vehicles:[],selectedCatalogue:null,baseParams:{q:"alternator"},compatibleOnly:true,signedIn:true};
  let tree=runner.render(VehicleSelector,props);
  const registration=nodes(tree).find(node=>node.type==="input"&&node.props.id==="registration");
  registration.props.onChange({target:{value:"AB12 CDE"}});

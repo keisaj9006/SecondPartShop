@@ -7,7 +7,7 @@ export type PartRequestResponse={
  title:string;
  pricePence:number;
  shippingPence:number;
- totalPence:number;
+ totalPence:number|null;
  dispatchDays:number;
  warrantyDays:number;
  condition:PartCondition;

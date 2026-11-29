@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { issuePilotRefund } from "@/lib/pilot-refunds";
 import { refundTransactionCase } from "@/lib/commerce-refunds";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
@@ -46,7 +47,7 @@ export async function rejectTransactionCase(_previous:ActionState,formData:FormD
  const {error}=await supabase.rpc("admin_reject_transaction_case",{p_case_id:caseId,p_notes:notes});
  if(error){const lower=error.message.toLowerCase();if(lower.includes("payment-provider disputes"))return {status:"error",message:"This case is managed by Stripe and closes only when the provider sends its final outcome."};return {status:"error",message:"We could not close this case right now."};}
  revalidateCases();
- return {status:"success",message:"Case closed without a refund. Any eligible blocked payout can resume."};
+ return {status:"success",message:"Case closed. Any confirmed refund is retained and an eligible remaining transfer can resume."};
 }
 
 export async function authorizeReturn(_previous:ActionState,formData:FormData):Promise<ActionState>{
@@ -62,6 +63,11 @@ export async function authorizeReturn(_previous:ActionState,formData:FormData):P
 
 export async function approveFullRefund(_previous:ActionState,formData:FormData):Promise<ActionState>{
  await requireAdmin("/admin/commerce");
+ if(formData.has("pilotRefundRequestId")){
+  const result=await issuePilotRefund(formData,false);
+  revalidateCases();
+  return result;
+ }
  const caseId=String(formData.get("caseId")??"");
  const notes=String(formData.get("notes")??"").trim();
  const supabase=await createSupabaseServerClient();
@@ -77,6 +83,8 @@ export async function approveFullRefund(_previous:ActionState,formData:FormData)
     ?"Stripe refund processing is not configured yet."
     :result.reason==="provider_dispute_managed"
      ?"This payment-provider dispute must be resolved through Stripe, not a manual marketplace refund."
+     :result.reason==="pilot_refund_request_required"
+     ?"Reload the case to use the pilot refund form."
      :result.reason==="payout_reconciliation_required"
       ?"Refund stopped safely: seller funds were already released, but the payout transfer reference is incomplete. Reconcile the Stripe transfer before retrying this refund."
       :"The refund could not be completed."};
@@ -92,6 +100,11 @@ export async function approveFullRefund(_previous:ActionState,formData:FormData)
 
 export async function approveReturnlessRefund(_previous:ActionState,formData:FormData):Promise<ActionState>{
  await requireAdmin("/admin/commerce");
+ if(formData.has("pilotRefundRequestId")){
+  const result=await issuePilotRefund(formData,true);
+  revalidateCases();
+  return result;
+ }
  const caseId=String(formData.get("caseId")??"");
  const notes=String(formData.get("notes")??"").trim();
  if(notes.length<10)return {status:"error",message:"Document why a refund without return is appropriate."};
@@ -106,7 +119,9 @@ export async function approveReturnlessRefund(_previous:ActionState,formData:For
    revalidateCases();
    return {status:"error",message:result.reason==="stripe_not_configured"
     ?"Stripe refund processing is not configured yet."
-    :result.reason==="payout_reconciliation_required"
+    :result.reason==="pilot_refund_request_required"
+     ?"Reload the case to use the pilot refund form."
+     :result.reason==="payout_reconciliation_required"
      ?"Refund stopped safely: seller funds were already released, but the payout transfer reference is incomplete. Reconcile the Stripe transfer before retrying this refund."
      :"The refund could not be completed."};
   }

@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Generated with the origin of the selected Android build
+/mobile-shell/connection-error.html

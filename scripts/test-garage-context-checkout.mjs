@@ -35,7 +35,7 @@ function harness(kind,{garageRows={},compatibility={level:"confirmed"}}={}){
     }
    };return query;
   },
-  async rpc(name,args){calls.rpc.push({name,args});return {data:[{order_id:"44444444-4444-4444-8444-444444444444",part_title:"QA Part",quantity:1,unit_price_pence:1000,shipping_pence:0,checkout_expires_at:"2026-10-05T15:00:00Z"}],error:null};}
+  async rpc(name,args){calls.rpc.push({name,args});return {data:[{order_id:"44444444-4444-4444-8444-444444444444",part_title:"QA Part",quantity:1,unit_price_pence:1000,total_pence:1000,shipping_pence:0,checkout_expires_at:"2026-10-05T15:00:00Z"}],error:null};}
  };
  const load=(source)=>vm.runInNewContext(compile(source),{exports,console,URL,Request,Response,Headers,FormData,process:{env:{}},require(name){
   if(name==="next/headers")return {async headers(){return new Headers({host:"secondpart.test","x-forwarded-proto":"https"});}};
@@ -59,7 +59,7 @@ function harness(kind,{garageRows={},compatibility={level:"confirmed"}}={}){
 }
 
 function profile(overrides={}){return {id:GARAGE,profile_id:BUYER,catalogue_variant_id:VARIANT,year:2020,fuel_type:"Diesel",engine_size_simple:1997,registration:"SE66 PPO",...overrides};}
-function webForm(gv,extra={}){const form=new FormData();form.set("partId",PART);form.set("quantity","1");form.set("deliveryMethod","shipping");if(gv!==undefined)form.set("garageVehicleId",gv);for(const [key,value] of Object.entries(extra))form.set(key,String(value));return form;}
+function webForm(gv,extra={}){const form=new FormData();form.set("partId",PART);form.set("quotedTotalPence","1000");form.set("quantity","1");form.set("deliveryMethod","shipping");if(gv!==undefined)form.set("garageVehicleId",gv);for(const [key,value] of Object.entries(extra))form.set(key,String(value));return form;}
 function mobileRequest(gv,extra={}){const {compatibilityAcknowledged,...vehicleFields}=extra;return new Request("https://secondpart.test/api/mobile/v1/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({partId:PART,quantity:1,deliveryMethod:"shipping",...(gv!==undefined?{vehicle:{garageVehicleId:gv,...vehicleFields}}:Object.keys(vehicleFields).length?{vehicle:vehicleFields}:{}),...(compatibilityAcknowledged!==undefined?{compatibilityAcknowledged}:{})})});}
 
 for(const [kind,label] of [["web","web"],["mobile","mobile"]]){

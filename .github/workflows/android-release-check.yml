@@ -11,8 +11,9 @@ on:
         options:
           - dry-run
           - internal
+          - production
       version_name:
-        description: "Internal Testing version name"
+        description: "Android version name"
         required: true
         default: "0.1.0"
         type: string
@@ -29,6 +30,7 @@ on:
       - "assets/android-production/**"
       - "capacitor.config.json"
       - "scripts/prepare-android-production.mjs"
+      - "scripts/prepare-android-connection-page.mjs"
       - "scripts/patch-android-production.mjs"
       - "scripts/patch-android-app-links.mjs"
       - "scripts/verify-android-brand-assets.mjs"
@@ -234,4 +236,29 @@ jobs:
       - name: Reject unsafe source branch
         run: |
           echo "::error::Internal QA AAB can only be built from rebuild-nextjs."
+          exit 1
+
+  build-production-aab:
+    name: Dispatch production AAB build
+    if: github.event_name == 'workflow_dispatch' && inputs.release_mode == 'production' && github.ref == 'refs/heads/rebuild-nextjs'
+    uses: ./.github/workflows/android-production-aab.yml
+    with:
+      version_name: ${{ inputs.version_name }}
+      version_code: ${{ inputs.version_code }}
+    secrets:
+      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+      ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+      GOOGLE_SERVICES_JSON_BASE64_PRODUCTION: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64_PRODUCTION }}
+      ANDROID_PLAY_APP_SIGNING_SHA256_FINGERPRINTS: ${{ secrets.ANDROID_PLAY_APP_SIGNING_SHA256_FINGERPRINTS }}
+
+  reject-invalid-production-ref:
+    name: Reject production build outside rebuild-nextjs
+    if: github.event_name == 'workflow_dispatch' && inputs.release_mode == 'production' && github.ref != 'refs/heads/rebuild-nextjs'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject unsafe source branch
+        run: |
+          echo "::error::production AAB can only be built from rebuild-nextjs."
           exit 1

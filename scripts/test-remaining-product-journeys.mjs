@@ -89,8 +89,8 @@ for(const [label,options,checkoutReady,marketReady] of [['ready',{},true,true],[
 });
 function dashboard(h,overrides={}){return load('src/app/dashboard/actions.ts',{'@/lib/part-image-cleanup':{},'@/lib/ops-monitoring':{},'next/cache':{revalidatePath(){}},'next/navigation':{},'@/lib/auth':{requireSeller:async()=>({user:{id:actor}})},'@/lib/supabase/server':{createSupabaseServerClient:async()=>h.db},'@/lib/data/marketplace':{getSellerForOwner:async id=>{assert.equal(id,actor);return {id:seller};}},'@/lib/image-upload':{},'@/lib/seller-business':{},'@/lib/identifiers':uuid,'@/lib/data/checkout':{},'@/lib/seller-geo':{},'@/lib/push/schedule':{},'@/lib/marketplace-policy':{},...overrides});}
 for(const [status,stock,next] of [['active',0,'sold'],['sold',2,'draft'],['draft',3,'draft']])test('stock change '+status+' to '+next+' keeps ownership and reservation race guard',async()=>{
- const h=dbHarness(()=>({data:{status},error:null}));const f=new FormData();f.set('partId',part);f.set('stock',stock);await dashboard(h).updateStock(f);
- const update=h.calls.find(c=>c.operation==='update');assert.deepEqual(update.value,{stock,status:next});assert.deepEqual(update.filters,[['eq','id',part],['eq','seller_id',seller],['neq','status','reserved']]);
+ const h=dbHarness(()=>({data:{status,stock:1},error:null}));const f=new FormData();f.set('partId',part);f.set('originalStock',1);f.set('originalStatus',status);f.set('stock',stock);await dashboard(h).updateStock(f);
+ const update=h.calls.find(c=>c.operation==='update');assert.deepEqual(update.value,{stock,status:next});assert.deepEqual(update.filters,[['eq','id',part],['eq','seller_id',seller],['eq','status',status],['eq','stock',1]]);
 });
 for(const action of ['updateStock','archiveListing'])test(action+' refuses reserved or missing/foreign listing',async()=>{
  for(const status of ['reserved',null]){const h=dbHarness(()=>({data:status?{status}:null,error:null}));const f=new FormData();f.set('partId',part);f.set('stock','2');await dashboard(h)[action](f);assert.equal(h.calls.filter(c=>c.operation==='update').length,0);assert.deepEqual(h.calls[0].filters,[['eq','id',part],['eq','seller_id',seller]]);}
@@ -147,4 +147,13 @@ for(const action of ['createListing','updateListing'])for(const ready of [false,
  await assert.rejects(actions[action]({status:'idle'},form),e=>e.url===(action==='createListing'?'/dashboard?created=1':'/dashboard?updated=1'));
  const writes=h.calls.filter(c=>c.table==='parts'&&['insert','update'].includes(c.operation));assert.equal(writes[0].value.status,'draft');assert.equal(writes.at(-1).value.status,'active');assert.deepEqual(writes.at(-1).filters,[['eq','id',part],['eq','seller_id',seller]]);
  const publishIndex=h.calls.indexOf(writes.at(-1));assert.ok(h.calls.findIndex(c=>c.name==='replace_part_catalogue_fitments')<publishIndex);if(action==='createListing'){assert.ok(h.calls.findIndex(c=>c.operation==='upload')<publishIndex);assert.ok(h.calls.findIndex(c=>c.table==='part_images'&&c.operation==='insert')<publishIndex);}
+});
+test('blank and stale inventory updates preserve the seller’s last item',async()=>{
+ for(const [submitted,original,current] of [['',1,1],['0',2,1],['1.5',1,1],['-1',1,1]]){
+  const h=dbHarness(()=>({data:{status:'active',stock:current},error:null}));
+  const f=new FormData();f.set('stock',submitted);f.set('partId',part);f.set('originalStock',original);f.set('originalStatus','active');
+  const result=await dashboard(h).updateStock(f);
+  assert.equal(h.calls.some(c=>c.operation==='update'),false);
+  assert.equal(result.status,'error');
+ }
 });

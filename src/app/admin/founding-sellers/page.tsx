@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft,ExternalLink,Mail,Phone,Rocket } from "lucide-react";
+import { FoundingSellerPilotForm } from "@/components/founding-seller-pilot-form";
 import { Header } from "@/components/header";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -29,6 +30,8 @@ export default async function FoundingSellerAdminPage({searchParams}:{searchPara
  const raw=data??[];
  const hasMore=raw.length>pageSize;
  const items=raw.slice(0,pageSize);
+ const pilotStatus=items.length?await supabase.rpc("admin_founding_seller_pilot_status",{p_application_ids:items.map(row=>row.id)}):{data:[],error:null};
+ const pilots=new Map((pilotStatus.data??[]).map(row=>[row.application_id,row]));
  const filterHref=(value:StatusFilter)=>value==="all"?"/admin/founding-sellers":"/admin/founding-sellers?status="+value;
  const pageHref=(target:number)=>{
   const next=new URLSearchParams();
@@ -56,8 +59,10 @@ export default async function FoundingSellerAdminPage({searchParams}:{searchPara
     </div>
     <form action={updateFoundingSellerApplication} className="lg:w-[360px]"><input type="hidden" name="id" value={item.id}/><label className="text-xs font-black">Pipeline status<select name="status" defaultValue={item.status} className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2.5">{statuses.filter(value=>value!=="all").map(value=><option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label><label className="mt-3 block text-xs font-black">Admin note<textarea name="adminNote" maxLength={2000} rows={4} defaultValue={item.admin_note??""} className="mt-1 w-full rounded-xl border border-black/15 px-3 py-2.5" placeholder="Call outcome, objections, next action…"/></label><button className="mt-3 w-full rounded-xl bg-[#173c31] px-4 py-2.5 text-sm font-black text-white">Save pipeline update</button>{["qualified","invited","onboarding"].includes(item.status)&&<Link href="/account?mode=signup&role=seller&returnTo=/dashboard" className="mt-2 block text-center text-xs font-black underline">Open seller signup flow</Link>}</form>
    </div>
+   {!pilotStatus.error&&(pilots.has(item.id)||["onboarding","activated"].includes(item.status))&&<FoundingSellerPilotForm applicationId={item.id} pilot={pilots.get(item.id)??null}/>}
   </article>)}</div>:<div className="mt-6 rounded-3xl border border-dashed border-black/20 p-8 text-center"><h2 className="text-xl font-black">No applications in this view</h2><p className="mt-2 text-sm text-[#63706a]">Use another pipeline filter or start outreach with the Founding Seller application link.</p></div>}
 
+  {pilotStatus.error&&<p role="status">Pilot enrolment records are temporarily unavailable.</p>}
   {(page>1||hasMore)&&<nav className="mt-8 flex items-center justify-center gap-3">{page>1&&<Link href={pageHref(page-1)} className="rounded-full border border-black/15 px-4 py-2.5 text-sm font-black">Previous</Link>}<span className="text-sm font-bold text-[#63706a]">Page {page}</span>{hasMore&&<Link href={pageHref(page+1)} className="rounded-full bg-[#173c31] px-4 py-2.5 text-sm font-black text-white">Next</Link>}</nav>}
  </main></>;
 }

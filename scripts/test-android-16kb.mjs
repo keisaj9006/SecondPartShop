@@ -41,7 +41,7 @@ test("artifact audit pins official bundletool and never reuses real signing cred
  const source=readFileSync(new URL("./audit-android-bundle-16kb.sh",import.meta.url),"utf8");
  assert.match(source,/bundletool\/releases\/download\/1\.18\.3/);
  assert.match(source,/a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29/);
- assert.match(source,/sha256sum --check --status/);
+ assert.match(source,/sha256sum -c -/);
  assert.match(source,/Unsupported native library path/);
  assert.match(source,/entry\.filename\.startswith/);
  assert.match(source,/mktemp -d \/tmp\/secondpart-16kb/);

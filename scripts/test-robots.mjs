@@ -61,3 +61,27 @@ test("robots route delegates to the shared fail-closed builder",()=>{
  assert.match(source,/buildRobots/);
  assert.doesNotMatch(source,/VERCEL_ENV|NEXT_PUBLIC_SITE_URL|vercel\.app|localhost/i);
 });
+
+test("Render serves canonical metadata, robots and sitemap only on the configured SecondPart service",()=>{
+ const origin="https://secondpart.elarviquedigital.co.uk";
+ const render={RENDER:"true",IS_PULL_REQUEST:"false",NEXT_PUBLIC_SITE_URL:origin};
+ for(const [env,approved] of [
+  [render,true],
+  [{...render,NEXT_PUBLIC_SITE_URL:undefined,NEXT_PUBLIC_APP_URL:origin},true],
+  [{...render,IS_PULL_REQUEST:"true"},false],
+  [{...render,IS_PULL_REQUEST:undefined},false],
+  [{...render,NEXT_PUBLIC_SITE_URL:"https://staging.example.co.uk"},false],
+  [{...render,VERCEL_ENV:"preview"},false],
+  [{NEXT_PUBLIC_SITE_URL:origin},false]
+ ]){
+  const api=moduleFrom("src/lib/metadata.ts",{},{process:{env}});
+  const robots=moduleFrom("src/lib/robots.ts",{"@/lib/metadata":api}).buildRobots();
+  const sitemap=moduleFrom("src/lib/sitemap.ts",{"@/lib/metadata":api}).buildSitemapEntries([]);
+  const homepage=api.buildHomeMetadata();
+  assert.equal(robots.sitemap,approved?origin+"/sitemap.xml":undefined);
+  assert.equal(robots.rules.disallow,approved?undefined:"/");
+  assert.deepEqual(Array.from(sitemap,x=>x.url),approved?[origin+"/"]:[]);
+  assert.equal(homepage.alternates?.canonical,approved?origin+"/":undefined);
+  assert.equal(homepage.robots?.index,approved?undefined:false);
+ }
+});

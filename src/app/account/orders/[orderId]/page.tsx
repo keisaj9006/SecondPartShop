@@ -63,7 +63,7 @@ export default async function BuyerOrderDetailPage({params,searchParams}:{params
      </div>
      <BuyerReceiptControls item={item}/>
     </article>)}
-    <div className="rounded-3xl bg-[#173c31] p-5 text-white"><p className="text-sm text-white/65">Order total</p><p className="mt-1 text-3xl font-black">{money(order.totalPence,order.currency)}</p>{["unpaid","requires_action"].includes(order.paymentStatus)&&<form action={resumeCheckout} className="mt-4"><input type="hidden" name="orderId" value={order.id}/><button className="rounded-xl bg-[#d4f44d] px-4 py-2.5 text-sm font-black text-[#173c31]">Resume secure checkout</button></form>}</div>
+    <div className="rounded-3xl bg-[#173c31] p-5 text-white"><p className="text-sm text-white/65">Order total</p><p className="mt-1 text-3xl font-black">{money(order.totalPence,order.currency)}</p>{order.refundedPence>0&&<p className="mt-1 text-sm">Refunded {money(order.refundedPence,order.currency)}</p>}{order.buyerServiceFeePence>0&&<p className="mt-1 text-sm">Includes {money(order.buyerServiceFeePence,order.currency)} SecondPart service fee</p>}{["unpaid","requires_action"].includes(order.paymentStatus)&&<form action={resumeCheckout} className="mt-4"><input type="hidden" name="orderId" value={order.id}/><button className="rounded-xl bg-[#d4f44d] px-4 py-2.5 text-sm font-black text-[#173c31]">Resume secure checkout</button></form>}</div>
    </section>
    <OrderTimeline events={timeline}/>
   </div>

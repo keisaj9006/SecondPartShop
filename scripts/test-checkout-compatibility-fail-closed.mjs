@@ -15,7 +15,7 @@ class RedirectSignal extends Error{
  constructor(url){super("redirect:"+url);this.url=url;}
 }
 
-function webHarness(){
+function webHarness(cookie=""){
  const calls={rpc:0,stripe:0,reported:[]};
  const exports={};
  const supabase={
@@ -56,7 +56,7 @@ function webHarness(){
   FormData,
   require(name){
    if(name==="next/headers")return {
-    async headers(){return new Headers({host:"secondpart.test","x-forwarded-proto":"https"});}
+    async headers(){return new Headers({cookie,host:"secondpart.test","x-forwarded-proto":"https"});}
    };
    if(name==="next/navigation")return {
     redirect(url){throw new RedirectSignal(url);}
@@ -77,7 +77,8 @@ function webHarness(){
    if(name==="@/lib/stripe-payments")return {
     isStripeCheckoutConfigured(){return true;},
     getCreatedCheckoutSessionId(){return null;},
-    async createCheckoutSession(){
+    async createCheckoutSession(input){
+     calls.session=input;
      calls.stripe++;
      return {id:"cs_test",url:"https://checkout.stripe.test/session"};
     }
@@ -106,8 +107,8 @@ function webHarness(){
  return {api:exports,calls};
 }
 
-function mobileHarness(){
- const calls={rpc:0,stripe:0,reported:[]};
+function mobileHarness(total=1000){
+ const calls={rpc:0,stripe:0,cancel:0,reported:[]};
  const exports={};
  const supabase={
   from(table){
@@ -133,7 +134,7 @@ function mobileHarness(){
     shipping_pence:0,
     platform_fee_pence:0,
     seller_net_pence:1000,
-    total_pence:1000,
+    total_pence:total,
     checkout_expires_at:"2026-09-18T15:00:00Z"
    }],error:null};
   }
@@ -160,7 +161,7 @@ function mobileHarness(){
    };
    if(name==="@/lib/checkout-lifecycle")return {
     async attachCheckoutSession(){return "https://checkout.stripe.test/session";},
-    async cancelCheckoutOrder(){return "cancelled";}
+    async cancelCheckoutOrder(){calls.cancel++;return "cancelled";}
    };
    if(name==="@/lib/identifiers")return {
     isUuid(value){return /^[0-9a-f-]{36}$/i.test(value);}
@@ -198,6 +199,7 @@ function mobileHarness(){
 test("web checkout fails closed when selected-vehicle compatibility cannot be verified",async()=>{
  const {api,calls}=webHarness();
  const form=new FormData();
+ form.set("quotedTotalPence","1000");
  form.set("partId","aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
  form.set("quantity","1");
  form.set("deliveryMethod","shipping");
@@ -238,3 +240,37 @@ test("mobile checkout fails closed when selected-vehicle compatibility cannot be
  assert.equal(calls.reported[0].component,"checkout");
  assert.equal(calls.reported[0].event,"mobile_checkout_compatibility_check_failed");
 });
+
+for(const [shown,total,allowed] of [
+ [undefined,1149,false],[1000,1149,false],[1149,1149,true],[undefined,1000,true],[1100,1000,false]
+])test('mobile price confirmation '+shown+' against reservation '+total,async()=>{
+ const {api,calls}=mobileHarness(total);
+ const request=new Request('https://secondpart.test/api/mobile/v1/checkout',{
+  method:'POST',body:JSON.stringify({partId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',expectedTotalPence:shown})
+ });
+ const response=await api.POST(request);
+ assert.equal(response.status,allowed?201:409);
+ assert.equal(calls.stripe,allowed?1:0);
+ assert.equal(calls.cancel,allowed?0:1);
+ if(!allowed)assert.equal((await response.json()).error,'price_confirmation_required');
+});
+
+for(const [client,cookie,native] of [
+ ["Android wrapper","theme=light; secondpart_native=1",true],
+ ["ordinary browser","",false],
+ ["unrelated cookie","other_secondpart_native=1",false]
+]){
+ test(client+" checkout sends Stripe back to the matching order",async()=>{
+  const {api,calls}=webHarness(cookie);
+  const form=new FormData();
+  form.set("quotedTotalPence","1000");
+  form.set("partId","aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  form.set("quantity","1");
+  form.set("deliveryMethod","collection");
+  await assert.rejects(api.startCheckout({},form),e=>e instanceof RedirectSignal&&e.url==="https://checkout.stripe.test/session");
+  const order=calls.session.orderId;
+  const site="https://secondpart.test/checkout/";
+  assert.equal(calls.session.successUrl,native?site+"mobile-complete?state=success&order="+order:site+"success?order="+order+"&session_id={CHECKOUT_SESSION_ID}");
+  assert.equal(calls.session.cancelUrl,native?site+"mobile-complete?state=cancelled&order="+order:site+"cancel?order="+order+"&returnTo=%2Fparts%2Fqa-part");
+ });
+}

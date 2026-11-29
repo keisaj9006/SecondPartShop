@@ -2,17 +2,29 @@ import type { Metadata } from "next";
 import type { Listing,Seller } from "@/lib/types";
 import type { DataResult } from "@/lib/data/marketplace";
 
-export type MetadataEnvironment={vercelEnv?:string;siteUrl?:string};
+export type MetadataEnvironment={vercelEnv?:string;renderService?:boolean;siteUrl?:string};
 
 const siteName="SecondPart";
 const homeTitle="Used & recycled car parts for your vehicle | SecondPart";
 const homeDescription="Search used and recycled automotive parts from UK sellers, compare fitment evidence, and buy through SecondPart.";
 const noIndex:Metadata["robots"]={index:false,follow:false};
 
-const publicEnvironment=():MetadataEnvironment=>({
- vercelEnv:process.env.VERCEL_ENV,
- siteUrl:process.env.NEXT_PUBLIC_SITE_URL
-});
+const publicEnvironment=():MetadataEnvironment=>{
+ const renderService=process.env.RENDER==="true"&&process.env.IS_PULL_REQUEST==="false";
+ return {
+  vercelEnv:process.env.VERCEL_ENV,
+  renderService,
+  siteUrl:process.env.NEXT_PUBLIC_SITE_URL?.trim()||(renderService?process.env.NEXT_PUBLIC_APP_URL:undefined)
+ };
+};
+
+function isProductionDeployment(environment:MetadataEnvironment){
+ if(environment.vercelEnv)return environment.vercelEnv==="production";
+ const siteUrl=environment.siteUrl?.trim();
+ return environment.renderService===true&&(
+  siteUrl==="https://secondpart.elarviquedigital.co.uk"||siteUrl==="https://secondpart.elarviquedigital.co.uk/"
+ );
+}
 
 function publicText(value:string|undefined|null,maxLength:number){
  const text=String(value??"")
@@ -38,7 +50,7 @@ function isIpLiteral(hostname:string){
 }
 
 export function getApprovedProductionOrigin(environment:MetadataEnvironment=publicEnvironment()){
- if(environment.vercelEnv!=="production")return null;
+ if(!isProductionDeployment(environment))return null;
  const configured=environment.siteUrl?.trim();
  if(!configured)return null;
  try{
@@ -54,7 +66,7 @@ function absoluteRoute(path:string,environment:MetadataEnvironment){
 }
 
 function publicRobots(environment:MetadataEnvironment):Metadata["robots"]|undefined{
- return environment.vercelEnv==="production"?undefined:noIndex;
+ return isProductionDeployment(environment)?undefined:noIndex;
 }
 
 function safeImageUrls(listing:Listing){
@@ -135,13 +147,13 @@ const schemaCondition:Record<Listing["condition"],string>={
 };
 
 export function buildListingJsonLd(listing:Listing,environment:MetadataEnvironment=publicEnvironment()):Record<string,unknown>|null{
- if(listing.status!=="active")return null;
+ if(listing.status!=="active"||!listing.buyerQuote)return null;
  const canonical=absoluteRoute(`/parts/${encodeURIComponent(listing.slug)}`,environment);
  const images=safeImageUrls(listing);
  const description=publicText(listing.description,500);
  const offer:Record<string,unknown>={
   "@type":"Offer",
-  price:(listing.pricePence/100).toFixed(2),
+  price:(listing.buyerQuote.totalPence/100).toFixed(2),
   priceCurrency:"GBP",
   itemCondition:schemaCondition[listing.condition],
   availability:listing.stock>0?"https://schema.org/InStock":"https://schema.org/OutOfStock"

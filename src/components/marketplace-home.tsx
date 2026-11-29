@@ -3,6 +3,7 @@ import { BadgeCheck,CarFront,Check,Search,ShieldCheck,Sparkles,Truck } from "luc
 import { saveGarageVehicleForm } from "@/app/garage/actions";
 import type { Category,GarageVehicle,Listing,MarketplaceFilters,Vehicle,VehicleCatalogueSelection } from "@/lib/types";
 import { ProductCard } from "./product-card";
+import { isRegistrationLookupAvailable } from "@/lib/platform-readiness";
 import { VehicleSelector } from "./vehicle-selector";
 import { VehicleVisual } from "./vehicle-visual";
 import { MarketplaceFiltersPanel } from "./marketplace-filters";
@@ -50,6 +51,7 @@ const savedVehicleHref=(vehicle:GarageVehicle,baseParams:Record<string,string>)=
 };
 
 export function MarketplaceHome({listings,categories,vehicles,garageVehicles,recentlyViewed,signedIn,viewerId,filters,selectedCatalogue,savedIds,error,configured,pagination,currentPage,currentCursor,freshVehicleSelection=false,activeGarageVehicleId,garageContextValid=true,identityOnlyFitmentUnresolved=false,garageSaveOutcome}:{listings:Listing[];categories:Category[];vehicles:Vehicle[];garageVehicles:GarageVehicle[];recentlyViewed:Listing[];signedIn:boolean;viewerId:string|null;filters:MarketplaceFilters;selectedCatalogue:VehicleCatalogueSelection|null;savedIds:string[];error:string|null;configured:boolean;pagination:{offset:number;limit:number;returned:number;total:number|null;hasMore:boolean;mode:"offset"|"cursor";nextCursor:string|null};currentPage:number;currentCursor?:string;freshVehicleSelection?:boolean;activeGarageVehicleId?:string;garageContextValid?:boolean;identityOnlyFitmentUnresolved?:boolean;garageSaveOutcome?:"created"|"already_exists"}){
+ const registrationLookupAvailable=isRegistrationLookupAvailable();
  const selectedLegacy=vehicles.find(v=>v.id===filters.vehicle);
  const activeGarageVehicle=garageVehicles.find(vehicle=>vehicle.id===activeGarageVehicleId);
  const selectedCategory=categories.find(category=>category.id===filters.category);
@@ -100,14 +102,14 @@ export function MarketplaceHome({listings,categories,vehicles,garageVehicles,rec
     </div>
 
     <div id="vehicle-picker" className="animate-in min-w-0 scroll-mt-6 rounded-[24px] bg-[#f5f2ea] p-4 text-[#12221d] shadow-2xl [animation-delay:120ms] sm:rounded-[28px] sm:p-7">
-     <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-black">{freshVehicleSelection?"Add another vehicle":"Find parts compatible with your vehicle"}</p><p className="mb-4 mt-1 text-sm text-[#63706a]">{freshVehicleSelection?"Start with a clean vehicle selection. Your previously used vehicle will not be pre-filled.":"Enter your registration first, or select the vehicle manually if you do not know it."}</p></div>{signedIn&&<Link href="/garage" className="text-xs font-black underline">Manage Garage</Link>}</div>
+     <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-black">{freshVehicleSelection?"Add another vehicle":"Find parts compatible with your vehicle"}</p><p className="mb-4 mt-1 text-sm text-[#63706a]">{freshVehicleSelection?"Start with a clean vehicle selection. Your previously used vehicle will not be pre-filled.":registrationLookupAvailable?"Enter your registration or select your vehicle manually.":"Choose the make, model and year of your vehicle."}</p></div>{signedIn&&<Link href="/garage" className="text-xs font-black underline">Manage Garage</Link>}</div>
 
      {garageVehicles.length>0&&!freshVehicleSelection&&<div className="mb-4 rounded-2xl border border-black/10 bg-white p-3">
       <div className="flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.12em] text-[#287154]"><CarFront size={15}/>Your Garage</p><Link href="/garage" className="text-xs font-bold underline">View all</Link></div>
       <div className="mt-2 flex gap-2 overflow-x-auto pb-1">{garageVehicles.slice(0,4).map(vehicle=><Link key={vehicle.id} href={savedVehicleHref(vehicle,baseParams)} className="min-w-fit rounded-xl border border-black/10 bg-[#f8f7f2] px-3 py-2 text-xs font-bold hover:bg-[#eef1eb]">{vehicle.registration?<span className="mr-2 font-mono text-[#287154]">{vehicle.registration}</span>:null}{vehicle.make} {vehicle.modelFamily} · {vehicle.year}</Link>)}</div>
      </div>}
 
-     <VehicleSelector key={`${freshVehicleSelection?"fresh":activeGarageVehicleId??selectedCatalogue?.variantId??filters.vehicle??"none"}-${selectedCatalogue?.year??activeGarageVehicle?.year??"none"}-${selectedCatalogue?.fuelType??activeGarageVehicle?.fuelType??"none"}-${selectedCatalogue?.engineSizeSimple??activeGarageVehicle?.engineSizeSimple??"none"}-${hasActiveVehicle&&filters.compatibleOnly===false?"all":"fit"}`} vehicles={vehicles} selectedId={freshVehicleSelection?undefined:filters.vehicle} selectedCatalogue={freshVehicleSelection?null:selectedCatalogue} baseParams={baseParams} compatibleOnly={hasActiveVehicle?filters.compatibleOnly!==false:true} freshSelection={freshVehicleSelection} signedIn={signedIn}/>
+     <VehicleSelector registrationLookupAvailable={registrationLookupAvailable} key={`${freshVehicleSelection?"fresh":activeGarageVehicleId??selectedCatalogue?.variantId??filters.vehicle??"none"}-${selectedCatalogue?.year??activeGarageVehicle?.year??"none"}-${selectedCatalogue?.fuelType??activeGarageVehicle?.fuelType??"none"}-${selectedCatalogue?.engineSizeSimple??activeGarageVehicle?.engineSizeSimple??"none"}-${hasActiveVehicle&&filters.compatibleOnly===false?"all":"fit"}`} vehicles={vehicles} selectedId={freshVehicleSelection?undefined:filters.vehicle} selectedCatalogue={freshVehicleSelection?null:selectedCatalogue} baseParams={baseParams} compatibleOnly={hasActiveVehicle?filters.compatibleOnly!==false:true} freshSelection={freshVehicleSelection} signedIn={signedIn}/>
 
      {garageSaveOutcome&&activeGarageVehicle&&<p role="status" className="mt-3 rounded-xl bg-[#eef1eb] px-3 py-2 text-sm font-bold text-[#173c31]">{garageSaveOutcome==="already_exists"?"Vehicle already in your Garage. It is now selected.":"Vehicle added to your Garage and selected."}</p>}
 

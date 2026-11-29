@@ -27,7 +27,8 @@ export type DonorVehicle={id:string;sellerId:string;registration:string|null;mak
 export type ListingImage={id:string;url:string;alt:string;position:number};
 export type Fitment={vehicle:Vehicle;notes:string|null};
 export type ListingSourceChannel="manual"|"csv"|"ebay"|"api";
-export type Listing={id:string;sellerId:string;categoryId:string;donorVehicleId:string|null;sourceChannel:ListingSourceChannel;sourceExternalId:string|null;importBatchId:string|null;slug:string;title:string;description:string;manufacturer:string|null;partNumber:string|null;oemNumber:string|null;gearboxFamily:string|null;gearboxCode:string|null;condition:PartCondition;pricePence:number;shippingPence:number;stock:number;status:ListingStatus;dispatchDays:number;testingStatus:PartTestingStatus;warrantyDays:number;conditionNotes:string|null;damageNotes:string|null;collectionAvailable:boolean;deliveryDaysMin:number|null;deliveryDaysMax:number|null;distanceMiles?:number|null;distanceApproximate?:boolean;category:Category;seller:Seller;images:ListingImage[];fitments:Fitment[];compatibility?:CompatibilityInfo|null};
+export type BuyerQuote={subtotalPence:number;buyerServiceFeePence:number;shippingPence:number;totalPence:number};
+export type Listing={buyerQuote?:BuyerQuote|null;id:string;sellerId:string;categoryId:string;donorVehicleId:string|null;sourceChannel:ListingSourceChannel;sourceExternalId:string|null;importBatchId:string|null;slug:string;title:string;description:string;manufacturer:string|null;partNumber:string|null;oemNumber:string|null;gearboxFamily:string|null;gearboxCode:string|null;condition:PartCondition;pricePence:number;shippingPence:number;stock:number;status:ListingStatus;dispatchDays:number;testingStatus:PartTestingStatus;warrantyDays:number;conditionNotes:string|null;damageNotes:string|null;collectionAvailable:boolean;deliveryDaysMin:number|null;deliveryDaysMax:number|null;distanceMiles?:number|null;distanceApproximate?:boolean;category:Category;seller:Seller;images:ListingImage[];fitments:Fitment[];compatibility?:CompatibilityInfo|null};
 export type MarketplaceFilters={query?:string;category?:string;condition?:PartCondition;sort?:MarketplaceSort;gearboxFamily?:string;gearboxCode?:string;minPrice?:number;maxPrice?:number;postcode?:string;collectionOnly?:boolean;vehicle?:string;vehicleRegistration?:string;vehicleColour?:string;catalogueVariant?:string;catalogueYear?:number;catalogueFuel?:string;catalogueEngineSize?:number;compatibleOnly?:boolean;ids?:string[]};
 export type MarketplaceSuggestion={kind:"category"|"listing"|"number"|"brand";label:string;query:string;categoryId?:string;meta?:string};
 export type SearchSuggestionGroups={categories:MarketplaceSuggestion[];listings:MarketplaceSuggestion[];numbers:MarketplaceSuggestion[];brands:MarketplaceSuggestion[]};
@@ -166,7 +167,7 @@ export type TransactionCase={
  status:"open"|"seller_response"|"under_review"|"return_authorized"|"return_shipped"|"returned"|"resolved"|"rejected"|"cancelled";
  previousFulfilmentStatus:string;
  sellerResponse:string|null;
- resolution:"full_refund"|"no_refund"|"other"|null;
+ resolution:"full_refund"|"partial_refund"|"no_refund"|"other"|null;
  resolutionNotes:string|null;
  returnTrackingCarrier:string|null;
  returnTrackingNumber:string|null;
@@ -234,6 +235,8 @@ export type BuyerOrderItem={
 };
 
 export type BuyerOrder={
+ refundedPence:number;
+ buyerServiceFeePence:number;
  id:string;
  status:string;
  paymentStatus:string;

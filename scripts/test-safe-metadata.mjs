@@ -41,7 +41,7 @@ const listing={
  id:"part-1",sellerId:seller.id,categoryId:"cat-1",donorVehicleId:null,sourceChannel:"manual",sourceExternalId:null,
  importBatchId:null,slug:"ford-focus-alternator",title:"Ford Focus Alternator",description:"Tested used alternator <script>alert('x')</script> for selected Focus models.",
  manufacturer:null,partNumber:null,oemNumber:null,gearboxFamily:null,gearboxCode:null,condition:"used",pricePence:12345,
- shippingPence:995,stock:2,status:"active",dispatchDays:2,testingStatus:"tested_working",warrantyDays:30,
+ buyerQuote:{totalPence:13340},shippingPence:995,stock:2,status:"active",dispatchDays:2,testingStatus:"tested_working",warrantyDays:30,
  conditionNotes:null,damageNotes:null,collectionAvailable:true,deliveryDaysMin:2,deliveryDaysMax:4,
  category:{id:"cat-1",parentId:null,name:"Alternators",slug:"alternators",isTransmissionRelated:false,isSelectable:true,sortOrder:1,searchTerms:[]},
  seller,images:[{id:"image-1",url:"https://cdn.example.com/part.jpg",alt:"Alternator",position:0}],fitments:[]
@@ -171,13 +171,13 @@ test("product structured data preserves exact GBP price, condition and stock ava
  const value=metadata.buildListingJsonLd(listing,{vercelEnv:"production",siteUrl:"https://secondpart.co.uk"});
  const product=value["@graph"][0];
  assert.equal(product["@type"],"Product");
- assert.equal(product.offers.price,"123.45");
+ assert.equal(product.offers.price,"133.40");
  assert.equal(product.offers.priceCurrency,"GBP");
  assert.equal(product.offers.itemCondition,"https://schema.org/UsedCondition");
  assert.equal(product.offers.availability,"https://schema.org/InStock");
  assert.equal(product.url,"https://secondpart.co.uk/parts/ford-focus-alternator");
  const unavailable=metadata.buildListingJsonLd({...listing,condition:"reconditioned",stock:0},{vercelEnv:"production",siteUrl:"https://secondpart.co.uk"})["@graph"][0];
- assert.equal(unavailable.offers.price,"123.45");
+ assert.equal(unavailable.offers.price,"133.40");
  assert.equal(unavailable.offers.itemCondition,"https://schema.org/RefurbishedCondition");
  assert.equal(unavailable.offers.availability,"https://schema.org/OutOfStock");
 });
@@ -237,7 +237,7 @@ test("product metadata and page share the same cached route loader",async()=>{
   "@/components/ask-seller-form":{AskSellerForm:component},"@/components/buy-now-form":{BuyNowForm:component},
   "@/components/compatibility-badge":{CompatibilityBadge:component},"@/components/header":{Header:component},
   "@/components/marketplace-user-block-button":{MarketplaceUserBlockButton:component},"@/components/product-gallery":{ProductGallery:component},
-  "@/components/part-passport":{PartPassport:component},"@/components/save-button":{SaveButton:component},
+  "@/components/listing-buyer-price":{ListingBuyerPrice:()=>null},"@/components/part-passport":{PartPassport:component},"@/components/save-button":{SaveButton:component},
   "@/components/recently-viewed-tracker":{RecentlyViewedTracker:component},"@/lib/auth":{getCurrentUser:async()=>null},
   "@/lib/data/compatibility":{getPartCompatibility:async()=>null},"@/lib/data/checkout":{isSellerCheckoutReady:async()=>false},
   "@/lib/data/garage":{getGarageVehicleById:async()=>null},
@@ -278,4 +278,8 @@ test("seller route metadata uses the cached public seller and bounded public cop
  assert.ok(value.description.length<=160);
  assert.doesNotMatch(value.description,/<strong>/);
  assert.doesNotMatch(value.description,/sensitive-script-copy/);
+});
+
+test("missing buyer quote never advertises the base price in structured data",()=>{
+ assert.equal(metadata.buildListingJsonLd({...listing,buyerQuote:null}),null);
 });

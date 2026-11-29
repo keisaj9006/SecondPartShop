@@ -55,7 +55,7 @@ This value must include all Google Play app-signing SHA-256 fingerprints require
 5. Configure the same expected set in GitHub Actions as `ANDROID_PLAY_APP_SIGNING_SHA256_FINGERPRINTS`.
 6. Deploy the Production website.
 7. Confirm `https://<production-domain>/.well-known/assetlinks.json` is public and contains the production package plus every expected Play signing fingerprint.
-8. Run the Production AAB workflow.
+8. Open **Actions → Android Release Pipeline Check → Run workflow**, choose `rebuild-nextjs` and select `production`. Enter the release version and a version code higher than the highest uploaded code in Play Console. The production job uses `https://secondpart.elarviquedigital.co.uk`.
 9. The workflow runs `scripts/verify-production-origin.mjs` before `bundleRelease` and fails if the website, public policy/contact routes or App Links association are not ready.
 10. Upload the verified AAB to a Play test track and run the physical App Links test from `docs/android-rc-test-matrix.md`.
 
