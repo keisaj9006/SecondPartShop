@@ -15,7 +15,7 @@ class RedirectSignal extends Error{
  constructor(url){super("redirect:"+url);this.url=url;}
 }
 
-function webHarness(){
+function webHarness(cookie=""){
  const calls={rpc:0,stripe:0,reported:[]};
  const exports={};
  const supabase={
@@ -56,7 +56,7 @@ function webHarness(){
   FormData,
   require(name){
    if(name==="next/headers")return {
-    async headers(){return new Headers({host:"secondpart.test","x-forwarded-proto":"https"});}
+    async headers(){return new Headers({cookie,host:"secondpart.test","x-forwarded-proto":"https"});}
    };
    if(name==="next/navigation")return {
     redirect(url){throw new RedirectSignal(url);}
@@ -77,7 +77,8 @@ function webHarness(){
    if(name==="@/lib/stripe-payments")return {
     isStripeCheckoutConfigured(){return true;},
     getCreatedCheckoutSessionId(){return null;},
-    async createCheckoutSession(){
+    async createCheckoutSession(input){
+     calls.session=input;
      calls.stripe++;
      return {id:"cs_test",url:"https://checkout.stripe.test/session"};
     }
@@ -253,3 +254,23 @@ for(const [shown,total,allowed] of [
  assert.equal(calls.cancel,allowed?0:1);
  if(!allowed)assert.equal((await response.json()).error,'price_confirmation_required');
 });
+
+for(const [client,cookie,native] of [
+ ["Android wrapper","theme=light; secondpart_native=1",true],
+ ["ordinary browser","",false],
+ ["unrelated cookie","other_secondpart_native=1",false]
+]){
+ test(client+" checkout sends Stripe back to the matching order",async()=>{
+  const {api,calls}=webHarness(cookie);
+  const form=new FormData();
+  form.set("quotedTotalPence","1000");
+  form.set("partId","aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  form.set("quantity","1");
+  form.set("deliveryMethod","collection");
+  await assert.rejects(api.startCheckout({},form),e=>e instanceof RedirectSignal&&e.url==="https://checkout.stripe.test/session");
+  const order=calls.session.orderId;
+  const site="https://secondpart.test/checkout/";
+  assert.equal(calls.session.successUrl,native?site+"mobile-complete?state=success&order="+order:site+"success?order="+order+"&session_id={CHECKOUT_SESSION_ID}");
+  assert.equal(calls.session.cancelUrl,native?site+"mobile-complete?state=cancelled&order="+order:site+"cancel?order="+order+"&returnTo=%2Fparts%2Fqa-part");
+ });
+}

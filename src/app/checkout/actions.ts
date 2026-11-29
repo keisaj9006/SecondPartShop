@@ -71,6 +71,7 @@ export async function startCheckout(_previous:ActionState,formData:FormData):Pro
  const canonicalOrigin=getAppUrl();
  const returnTo=(()=>{try{const app=new URL(canonicalOrigin);const target=new URL(requestedReturnTo||fallbackReturnTo,app);return target.origin===app.origin&&target.pathname===fallbackReturnTo?target.pathname+target.search:fallbackReturnTo;}catch{return fallbackReturnTo;}})();
  const requestHeaders=await headers();
+ const nativeCheckout=/(?:^|;\s*)secondpart_native=1(?:;|$)/.test(requestHeaders.get("cookie")??"");
  const forwardedHost=(requestHeaders.get("x-forwarded-host")??requestHeaders.get("host")??"").split(",")[0]?.trim();
  const forwardedProto=(requestHeaders.get("x-forwarded-proto")??"https").split(",")[0]?.trim();
  const requestOrigin=forwardedHost&&forwardedProto?`${forwardedProto}://${forwardedHost}`:null;
@@ -130,6 +131,8 @@ export async function startCheckout(_previous:ActionState,formData:FormData):Pro
  let session:StripeCheckoutSession|null=null;
  let operation="session_create";
  try{
+  const orderParam=encodeURIComponent(reservation.order_id);
+  const mobileReturn=checkoutReturnOrigin+"/checkout/mobile-complete";
   session=await createCheckoutSession({
    orderId:reservation.order_id,
    partTitle:reservation.part_title,
@@ -142,8 +145,10 @@ export async function startCheckout(_previous:ActionState,formData:FormData):Pro
    deliveryMethod:deliveryMethod as "shipping"|"collection",
    customerEmail:user.email,
    expiresAt:reservation.checkout_expires_at,
-   successUrl:checkoutReturnOrigin+"/checkout/success?order="+encodeURIComponent(reservation.order_id)+"&session_id={CHECKOUT_SESSION_ID}",
-   cancelUrl:checkoutReturnOrigin+"/checkout/cancel?order="+encodeURIComponent(reservation.order_id)+"&returnTo="+encodeURIComponent(returnTo)
+   successUrl:nativeCheckout?mobileReturn+"?state=success&order="+orderParam
+    :checkoutReturnOrigin+"/checkout/success?order="+orderParam+"&session_id={CHECKOUT_SESSION_ID}",
+   cancelUrl:nativeCheckout?mobileReturn+"?state=cancelled&order="+orderParam
+    :checkoutReturnOrigin+"/checkout/cancel?order="+orderParam+"&returnTo="+encodeURIComponent(returnTo)
   });
 
   operation="session_attach";
