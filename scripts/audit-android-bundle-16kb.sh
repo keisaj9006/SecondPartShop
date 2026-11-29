@@ -7,7 +7,7 @@ TASK_DIR="$(mktemp -d /tmp/secondpart-16kb.XXXXXXXX)"
 trap 'rm -rf -- "$TASK_DIR"' EXIT
 BUNDLETOOL="$TASK_DIR/bundletool.jar"
 curl --fail --silent --show-error --location 'https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar' --output "$BUNDLETOOL"
-printf '%s  %s\n' 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29' "$BUNDLETOOL" | sha256sum --check --status
+printf '%s  %s\n' 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29' "$BUNDLETOOL" | sha256sum -c -
 java -jar "$BUNDLETOOL" validate --bundle="$AAB" > "$TASK_DIR/bundle-validation.txt"
 java -jar "$BUNDLETOOL" dump config --bundle="$AAB" > "$TASK_DIR/config.json"
 python3 - "$TASK_DIR/config.json" <<'PY'

@@ -1,4 +1,5 @@
 import "server-only";
+import { getBuyerQuotes } from "@/lib/data/buyer-quotes";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { PartRequestResponse,PartRequestWithResponses } from "@/lib/part-request-response";
 import type { PartRequest } from "@/lib/types";
@@ -62,6 +63,7 @@ export async function getPartRequestsPage(profileId:string,options:{offset?:numb
  if(responseError)throw responseError;
 
  const matchMap=new Map((matchRows??[]).map(row=>[row.request_id,{matching:Number(row.matching_seller_count??0),verified:Number(row.verified_seller_count??0)}] as const));
+ const quotes=await getBuyerQuotes(supabase,(responseRows??[]).map(row=>row.id),1,"shipping");
  const responseMap=new Map<string,PartRequestResponse[]>();
  for(const row of responseRows??[]){
   const raw=row as unknown as RawResponse;
@@ -69,14 +71,15 @@ export async function getPartRequestsPage(profileId:string,options:{offset?:numb
   const seller=one(raw.sellers);
   const responses=responseMap.get(raw.source_request_id)??[];
   if(responses.length>=6)continue;
+  const quote=quotes.get(raw.id);
   responses.push({
    requestId:raw.source_request_id,
    id:raw.id,
    slug:raw.slug,
    title:raw.title,
-   pricePence:raw.price_pence,
-   shippingPence:raw.shipping_pence,
-   totalPence:raw.price_pence+raw.shipping_pence,
+   pricePence:quote?.subtotalPence??0,
+   shippingPence:quote?.shippingPence??0,
+   totalPence:quote?.totalPence??null,
    dispatchDays:raw.dispatch_days,
    warrantyDays:raw.warranty_days,
    condition:raw.condition,

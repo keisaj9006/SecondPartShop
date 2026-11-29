@@ -58,7 +58,7 @@ export type StripeTransfer={
  };
 };
 export type StripeTransferList={data:StripeTransfer[];has_more:boolean};
-export type StripeRefund={id:string;status:string|null;amount:number};
+export type StripeRefund={id:string;status:string|null;amount:number;currency?:string;payment_intent?:string;metadata?:Record<string,string>};
 export type StripeTransferReversal={id:string;amount:number;currency?:string;transfer?:string|{id:string};metadata?:Record<string,string>|null};
 export type StripeTransferReversalList={data:StripeTransferReversal[];has_more:boolean};
 
@@ -238,10 +238,11 @@ export async function createSellerTransfer(input:{
  });
 }
 
-export async function reverseSellerTransfer(transferId:string,amountPence?:number,idempotencyKey?:string,disputeId?:string){
+export async function reverseSellerTransfer(transferId:string,amountPence?:number,idempotencyKey?:string,disputeId?:string,refundRequestId?:string){
  const body=new URLSearchParams();
  append(body,"amount",amountPence);
  if(disputeId)append(body,"metadata[secondpart_dispute_id]",disputeId);
+ if(refundRequestId)append(body,"metadata[secondpart_refund_request]",refundRequestId);
  return stripeV1<StripeTransferReversal>(`/v1/transfers/${encodeURIComponent(transferId)}/reversals`,{
   method:"POST",
   body,
@@ -249,15 +250,21 @@ export async function reverseSellerTransfer(transferId:string,amountPence?:numbe
  });
 }
 
+export async function listPaymentRefunds(paymentIntentId:string){
+ const query=new URLSearchParams({payment_intent:paymentIntentId,limit:"100"});
+ return stripeV1<{data:StripeRefund[];has_more:boolean}>("/v1/refunds?"+query,{method:"GET"});
+}
+
 export async function getRefund(refundId:string){
  return stripeV1<StripeRefund>(`/v1/refunds/${encodeURIComponent(refundId)}`,{method:"GET"});
 }
 
-export async function refundPlatformPayment(input:{paymentIntentId:string;amountPence?:number;idempotencyKey?:string}){
+export async function refundPlatformPayment(input:{paymentIntentId:string;amountPence?:number;idempotencyKey?:string;refundRequestId?:string}){
  const body=new URLSearchParams();
  append(body,"payment_intent",input.paymentIntentId);
  append(body,"amount",input.amountPence);
  append(body,"reason","requested_by_customer");
+ if(input.refundRequestId)append(body,"metadata[secondpart_refund_request]",input.refundRequestId);
  return stripeV1<StripeRefund>("/v1/refunds",{
   method:"POST",
   body,

@@ -420,6 +420,7 @@ test("Home Garage links select an identity-only Garage row without converting it
  const ProductCard=function ProductCard(){return null;};
  const dependencies={
   "next/link":"a","@/app/garage/actions":{saveGarageVehicleForm(){}},
+  "@/lib/platform-readiness":{isRegistrationLookupAvailable:()=>false},
   "./product-card":{ProductCard},"./vehicle-selector":{VehicleSelector:()=>null},"./vehicle-visual":{VehicleVisual:()=>null},
   "./marketplace-filters":{MarketplaceFiltersPanel:()=>null},"./marketplace-search":{MarketplaceSearch:()=>null},"./part-request-card":{PartRequestCard:()=>null},
   "./postcode-distance-filter":{PostcodeDistanceFilter:()=>null},"./offer-group-card":{OfferGroupCard:()=>null},"@/lib/offer-groups":{groupListingsForOffers:()=>[]},
@@ -439,6 +440,7 @@ test("marketplace cards retain page and cursor context and selector identity inc
  const ProductCard=function ProductCard(){return null;};
  const dependencies={
   "next/link":"a","@/app/garage/actions":{saveGarageVehicle(){}},
+  "@/lib/platform-readiness":{isRegistrationLookupAvailable:()=>false},
   "@/components/product-card":{ProductCard},"./product-card":{ProductCard},
   "./vehicle-selector":{VehicleSelector:function VehicleSelector(){return null;}},
   "./vehicle-visual":{VehicleVisual:()=>null},"./marketplace-filters":{MarketplaceFiltersPanel:()=>null},
@@ -473,7 +475,7 @@ test("product Back to results includes the incoming cursor",async()=>{
   "@/components/ask-seller-form":{AskSellerForm:()=>null},"@/components/buy-now-form":{BuyNowForm:()=>null},
   "@/components/compatibility-badge":{CompatibilityBadge:()=>null},"@/components/header":{Header:()=>null},
   "@/components/marketplace-user-block-button":{MarketplaceUserBlockButton:()=>null},"@/components/product-gallery":{ProductGallery:()=>null},
-  "@/components/part-passport":{PartPassport:()=>null},"@/components/save-button":{SaveButton:()=>null},
+  "@/components/listing-buyer-price":{ListingBuyerPrice:()=>null},"@/components/part-passport":{PartPassport:()=>null},"@/components/save-button":{SaveButton:()=>null},
   "@/components/recently-viewed-tracker":{RecentlyViewedTracker:()=>null},"@/lib/auth":{getCurrentUser:async()=>null},
   "@/lib/data/compatibility":{getPartCompatibility:async()=>null},"@/lib/data/checkout":{isSellerCheckoutReady:async()=>false},
   "@/lib/data/garage":{getGarageVehicleById:async()=>null},

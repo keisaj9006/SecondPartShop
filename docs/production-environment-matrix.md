@@ -15,7 +15,11 @@ Never commit real secret values, keystores, Firebase service-account JSON, Strip
 - **Operational** — required for production operations but can be configured after the first no-money technical RC where explicitly stated.
 - **Optional / staged** — feature may remain disabled because a safe fallback exists.
 
-## 1. Vercel / Production web runtime
+## 1. Production web runtime
+
+The public UK origin is `https://secondpart.elarviquedigital.co.uk`. A direct response on 29 November 2026 identified Render as the origin server behind Cloudflare. On the production Render service, set `NEXT_PUBLIC_SITE_URL` to this exact HTTPS origin. Render sets `RENDER` and `IS_PULL_REQUEST` automatically. The app enables canonical metadata and the sitemap for this origin on a non-preview Render service. [Render environment variables](https://render.com/docs/environment-variables)
+
+The same Render service publishes `/.well-known/assetlinks.json`. Set `ANDROID_APP_LINK_SHA256_FINGERPRINTS` from **Play Console → App integrity → App signing → App signing key certificate** for `com.secondpart.marketplace`. The GitHub release workflow checks its expected fingerprints against the public response. Recheck the canonical homepage, robots, sitemap and App Links after the production deployment.
 
 | Variable | Sensitivity | Release role | Gate | Verification |
 | --- | --- | --- | --- | --- |
@@ -58,7 +62,7 @@ These values belong in GitHub Actions secrets/configuration, **not** in the brow
 | `ANDROID_RELEASE_KEY_PASSWORD` | **Critical secret** | P0 RC | Used only by Gradle signing configuration. |
 | `GOOGLE_SERVICES_JSON_BASE64_PRODUCTION` | **Sensitive Firebase config** | P0 RC | Decoded only into generated Android build workspace for package `com.secondpart.marketplace`. |
 | `ANDROID_PLAY_APP_SIGNING_SHA256_FINGERPRINTS` | Controlled public identifiers | P0 RC | Live-origin preflight requires every expected Play App Signing fingerprint to be present in Production `assetlinks.json`. |
-| workflow input `production_url` | Public config | P0 RC | Must be the stable HTTPS Production origin; live-origin preflight rejects Preview/local/`vercel.app`. |
+| workflow `SECOND_PART_PRODUCTION_URL` | Public config | P0 RC | Fixed to `https://secondpart.elarviquedigital.co.uk` in the production build job. |
 | workflow input `version_name` | Public release metadata | P0 RC | Captured in release evidence. |
 | workflow input `version_code` | Public release metadata | P0 RC | Must monotonically increase between Play releases and is captured in evidence. |
 
@@ -126,15 +130,15 @@ Use `docs/commerce-e2e-runbook.md`. Never force database payment/payout states m
 ## 7. Production release order
 
 1. Reconcile the authorised Supabase release environment, retain the verified `seller_checkout_ready` least-privilege grant, wire the `TokenHash` Auth templates when the plan/email-template prerequisites are available, and complete the remaining project-level security configuration.
-2. Choose/register the Production domain and attach it to the Production Vercel project.
-3. Configure the Production Vercel runtime values from section 1.
+2. Verify that the public UK domain routes to the intended Render production service.
+3. Verify the production runtime settings in section 1 on that service.
 4. Create/configure Play Console app + Play App Signing for `com.secondpart.marketplace`.
 5. Register the Production Firebase Android app and configure both Firebase inputs.
 6. Configure live `ANDROID_APP_LINK_SHA256_FINGERPRINTS` and matching GitHub `ANDROID_PLAY_APP_SIGNING_SHA256_FINGERPRINTS`.
-7. Create/back up the permanent Google Play upload key and configure the four Android upload-key secrets.
+7. Verify the existing upload key against the Play Console upload certificate and configure the four Android upload-key secrets from its secure backup.
 8. Deploy Production web and verify Admin > System readiness.
 9. Run `/admin/system/alerts` and confirm the real critical alert destination.
-10. Run the Production AAB workflow. It must pass live-origin preflight, AAB build, merged permission audit, upload-signature verification and evidence generation.
+10. Run **Android Release Pipeline Check** on `rebuild-nextjs` with `release_mode=production`. It must pass live-origin preflight, AAB build, merged permission audit, upload-signature verification and evidence generation.
 11. Retain the AAB + `android-release-permissions.txt` + release evidence JSON/TXT together.
 12. Upload to Play Internal test track and execute `docs/android-rc-test-matrix.md` on a physical device.
 13. Run FCM, Stripe commerce E2E and destructive account-deletion E2E.

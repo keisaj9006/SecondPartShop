@@ -30,7 +30,7 @@ test("request loader returns only currently active linked response listings with
  assert.match(data,/dispatch_days/);
  assert.match(data,/warranty_days/);
  assert.match(data,/sellers!inner\(/);
- assert.match(data,/totalPence:raw\.price_pence\+raw\.shipping_pence/);
+ assert.match(data,/totalPence:quote\?\.totalPence\?\?null/);
  assert.match(data,/responseMap/);
 });
 

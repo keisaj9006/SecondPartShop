@@ -1,4 +1,5 @@
 import {readFile,writeFile} from "node:fs/promises";
+import {prepareAndroidConnectionPage} from "./prepare-android-connection-page.mjs";
 
 const rawUrl=String(process.env.SECOND_PART_PREVIEW_URL||"https://second-part-shop-git-rebuild-nextjs-joannakwapis11-5369.vercel.app").trim();
 let previewUrl;
@@ -18,6 +19,7 @@ config.server={
 };
 config.plugins={...(config.plugins||{}),PushNotifications:{presentationOptions:["badge","sound","alert"]}};
 
+await prepareAndroidConnectionPage(config);
 await writeFile(capacitorPath,JSON.stringify(config,null,2)+"\n","utf8");
 console.log("Prepared Android Preview to load full Next.js frontend from "+previewUrl.origin);
 console.log("Android Preview wrapper source:",String(process.env.GITHUB_SHA||"local"));

@@ -344,7 +344,7 @@ test("part detail empty fitments render context-aware guidance with and without 
   "@/components/ask-seller-form":{AskSellerForm:component},"@/components/buy-now-form":{BuyNowForm:component},
   "@/components/compatibility-badge":{CompatibilityBadge:component},"@/components/header":{Header:component},
   "@/components/marketplace-user-block-button":{MarketplaceUserBlockButton:component},"@/components/product-gallery":{ProductGallery:component},
-  "@/components/part-passport":{PartPassport:component},"@/components/save-button":{SaveButton:component},
+  "@/components/listing-buyer-price":{ListingBuyerPrice:component},"@/components/part-passport":{PartPassport:component},"@/components/save-button":{SaveButton:component},
   "@/components/recently-viewed-tracker":{RecentlyViewedTracker:component},"@/lib/auth":{getCurrentUser:async()=>null},
   "@/lib/data/compatibility":{getPartCompatibility:async()=>compatibility},"@/lib/data/checkout":{isSellerCheckoutReady:async()=>false},
   "@/lib/data/garage":{getGarageVehicleById:async()=>null},

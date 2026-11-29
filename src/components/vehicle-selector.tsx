@@ -133,7 +133,7 @@ function IdentityGarageSave({registration,colour,baseParams,fitOnly,signedIn}:{r
  </div>;
 }
 
-export function VehicleSelector({vehicles,selectedId,selectedCatalogue,baseParams,compatibleOnly,freshSelection=false,signedIn=false}:{vehicles:Vehicle[];selectedId?:string;selectedCatalogue:VehicleCatalogueSelection|null;baseParams:Record<string,string>;compatibleOnly:boolean;freshSelection?:boolean;signedIn?:boolean}){
+export function VehicleSelector({vehicles,selectedId,selectedCatalogue,baseParams,compatibleOnly,registrationLookupAvailable,freshSelection=false,signedIn=false}:{vehicles:Vehicle[];selectedId?:string;selectedCatalogue:VehicleCatalogueSelection|null;baseParams:Record<string,string>;compatibleOnly:boolean;registrationLookupAvailable:boolean;freshSelection?:boolean;signedIn?:boolean}){
  const activeCatalogue=freshSelection?null:selectedCatalogue;
  const selectedLegacy=freshSelection?undefined:vehicles.find(vehicle=>vehicle.id===selectedId);
  const router=useRouter();
@@ -143,11 +143,11 @@ export function VehicleSelector({vehicles,selectedId,selectedCatalogue,baseParam
  const [fitOnly,setFitOnly]=useState(compatibleOnly);
  const [lookup,setLookup]=useState<LookupState>({kind:"idle"});
  const [registrationVehicle,setRegistrationVehicle]=useState<RegistrationSummary|null>(null);
- const [manualOpen,setManualOpen]=useState(Boolean(activeCatalogue||selectedLegacy));
+ const [manualOpen,setManualOpen]=useState(!registrationLookupAvailable||Boolean(activeCatalogue||selectedLegacy));
 
  const [makes,setMakes]=useState<string[]>(activeCatalogue?.make?[activeCatalogue.make]:[]);
  const [models,setModels]=useState<string[]>(activeCatalogue?.modelFamily?[activeCatalogue.modelFamily]:[]);
- const [loadingMakes,setLoadingMakes]=useState(Boolean(activeCatalogue||selectedLegacy));
+ const [loadingMakes,setLoadingMakes]=useState(manualOpen);
  const [loadingModels,setLoadingModels]=useState(Boolean(activeCatalogue?.make));
  const [make,setMake]=useState(activeCatalogue?.make??"");
  const [model,setModel]=useState(activeCatalogue?.modelFamily??"");
@@ -300,13 +300,15 @@ export function VehicleSelector({vehicles,selectedId,selectedCatalogue,baseParam
  const canApply=Boolean(variantId&&year&&!loadingVariants&&!loadingEngines&&(engines.length===0||catalogueEngine)&&!isApplying);
 
  return <div>
-  <div className="rounded-2xl border border-black/10 bg-white p-4">
+  <div className={registrationLookupAvailable?"rounded-2xl border border-black/10 bg-white p-4":undefined}>
+   {registrationLookupAvailable&&<>
    <label className="text-xs font-black uppercase tracking-[.14em] text-[#287154]" htmlFor="registration">Find your vehicle</label>
    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
     <input id="registration" value={registration} onChange={event=>setRegistration(event.target.value.toUpperCase())} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();void findByRegistration();}}} maxLength={10} autoComplete="off" className="min-w-0 flex-1 rounded-xl border border-black/15 bg-[#f8f7f2] px-4 py-3 font-mono text-base font-bold uppercase tracking-[.12em] outline-none focus:ring-2 focus:ring-[#173c31]" placeholder="AB12 CDE"/>
     <button type="button" onClick={()=>void findByRegistration()} disabled={lookup.kind==="loading"} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#173c31] px-5 py-3 text-sm font-black text-white disabled:opacity-60"><Search size={16}/>{lookup.kind==="loading"?"Checking…":"Find my vehicle"}</button>
    </div>
    <p className="mt-2 text-xs leading-5 text-[#63706a]">Enter a UK registration to look up your vehicle. If lookup is unavailable or the details are unclear, select your vehicle manually below.</p>
+   </>}
    {lookup.message&&<p role="status" className={`mt-3 rounded-xl px-3 py-2 text-sm ${lookup.kind==="error"?"bg-red-50 text-red-800":"bg-[#eef1eb] text-[#173c31]"}`}>{lookup.message}</p>}
    {registrationVehicle&&<div className="mt-3 grid gap-3 rounded-2xl border border-[#173c31]/15 bg-[#f4f7f2] p-4 md:grid-cols-[minmax(0,1fr)_minmax(260px,.9fr)] md:items-center"><div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#173c31] text-white"><CarFront size={19}/></span><div className="min-w-0"><p className="text-xs font-black uppercase tracking-[.12em] text-[#287154]">{registrationVehicle.registration}</p><p className="mt-1 text-lg font-black">{nameLabel(registrationVehicle.make)} {nameLabel(registrationVehicle.model)}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#4f5e57]">{registrationVehicle.year&&<span>Year: <strong>{registrationVehicle.year}</strong></span>}{registrationVehicle.engineSizeSimple&&<span>Engine: <strong>{registrationVehicle.engineSizeSimple}cc</strong></span>}{registrationVehicle.fuelType&&<span>Fuel: <strong>{fuelLabel(registrationVehicle.fuelType)}</strong></span>}{registrationVehicle.colour&&<span>Colour: <strong>{nameLabel(registrationVehicle.colour)}</strong></span>}</div></div></div>{registrationVehicle.year&&<VehicleVisual make={nameLabel(registrationVehicle.make)} model={nameLabel(registrationVehicle.model)} year={registrationVehicle.year} colour={registrationVehicle.colour} registration={registrationVehicle.registration} engine={registrationVehicle.engineSizeSimple?registrationVehicle.engineSizeSimple+"cc":null} fuel={registrationVehicle.fuelType?fuelLabel(registrationVehicle.fuelType):null} compact/>}</div>}
    {registrationVehicle&&<IdentityGarageSave key={registrationVehicle.registration} registration={registrationVehicle.registration} colour={registrationVehicle.colour} baseParams={baseParams} fitOnly={fitOnly} signedIn={signedIn}/>}
@@ -318,7 +320,7 @@ export function VehicleSelector({vehicles,selectedId,selectedCatalogue,baseParam
    {registrationVehicle&&variantId&&year&&<div className="mt-3 rounded-2xl border border-[#173c31]/15 bg-white p-4"><button type="button" disabled={!canApply} onClick={applyCatalogue} className="w-full rounded-xl bg-[#d4f44d] px-5 py-3 text-sm font-black disabled:cursor-not-allowed disabled:opacity-50">{isApplying?"Applying vehicle…":"Use this vehicle"}</button><p className="mt-2 text-xs text-[#4f5e57]">Confirm this vehicle, then save it to Garage from the selected vehicle card.</p></div>}
   </div>
 
-  <button type="button" onClick={()=>{const next=!manualOpen;if(next){setLoadingMakes(true);if(make)setLoadingModels(true);}setManualOpen(next);}} className="mt-4 inline-flex items-center gap-2 text-sm font-black underline">{manualOpen?"Hide manual selection":"I don't know my registration / Select vehicle manually"}<ChevronDown size={15} className={manualOpen?"rotate-180 transition":"transition"}/></button>
+  {registrationLookupAvailable&&<button type="button" onClick={()=>{const next=!manualOpen;if(next){setLoadingMakes(true);if(make)setLoadingModels(true);}setManualOpen(next);}} className="mt-4 inline-flex items-center gap-2 text-sm font-black underline">{manualOpen?"Hide manual selection":"I don't know my registration / Select vehicle manually"}<ChevronDown size={15} className={manualOpen?"rotate-180 transition":"transition"}/></button>}
 
   {manualOpen&&<div className="mt-4 rounded-2xl border border-black/10 bg-white/60 p-4">
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

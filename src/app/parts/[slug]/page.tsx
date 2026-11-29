@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListingBuyerPrice } from "@/components/listing-buyer-price";
 import { ArrowLeft,Check,Flag,MapPin,ShieldCheck,Truck,Wrench } from "lucide-react";
 import { AskSellerForm } from "@/components/ask-seller-form";
 import { BuyNowForm } from "@/components/buy-now-form";
@@ -135,8 +136,8 @@ export default async function PartPage({params,searchParams}:{params:Promise<{sl
    <div>
     <div className="flex flex-wrap gap-2"><span className="rounded-full bg-[#e8eee9] px-3 py-1 text-xs font-bold capitalize">{conditionLabel(item.condition)}</span><span className="rounded-full bg-[#e8eee9] px-3 py-1 text-xs font-bold">{item.stock} in stock</span>{compatibility&&<CompatibilityBadge info={compatibility}/>}</div>
     <h1 className="mt-5 break-words text-3xl font-black tracking-[-.045em] sm:text-4xl">{item.title}</h1>
-    <p className="mt-7 text-3xl font-black sm:text-4xl">£{(item.pricePence/100).toLocaleString("en-GB",{minimumFractionDigits:2})}</p>
-    <p className="mt-1 text-sm font-bold text-[#63706a]">{item.shippingPence>0?`Delivery £${(item.shippingPence/100).toFixed(2)}`:"Free delivery"}{item.collectionAvailable?" · Collection available":""}</p>
+    <ListingBuyerPrice item={item} className="mt-7 text-3xl font-black sm:text-4xl"/>
+    <p className="mt-1 text-sm font-bold text-[#63706a]">{item.collectionAvailable && item.shippingPence>0 ? `Optional delivery £${(item.shippingPence/100).toFixed(2)}` : ""}</p>
 
     {compatibility&&<section className="mt-6 rounded-2xl border border-black/10 bg-[#f8f7f2] p-5">
      <p className="text-xs font-black uppercase tracking-[.14em] text-[#287154]">Compatibility confidence</p>
@@ -156,6 +157,7 @@ export default async function PartPage({params,searchParams}:{params:Promise<{sl
     <BuyNowForm
       partId={item.id}
       stock={item.stock}
+      initialQuote={item.buyerQuote??null}
       shippingPence={item.shippingPence}
       collectionAvailable={item.collectionAvailable}
       signedIn={Boolean(user)}

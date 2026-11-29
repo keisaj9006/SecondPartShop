@@ -57,7 +57,7 @@ test("product cards key their local saved control to the server viewer identity"
   "@/components/compatibility-badge":{CompatibilityBadge:component},
   "@/lib/listing-trust":{conditionLabel:value=>value,testingStatusLabel:value=>value,warrantyLabel:value=>value},
   "./compatibility-badge":{CompatibilityBadge:component},
-  "./product-image":{ProductImage:component},
+  "@/components/listing-buyer-price":{ListingBuyerPrice:component},"./product-image":{ProductImage:component},
   "./save-button":{SaveButton}
  });
  const item={
@@ -217,7 +217,7 @@ test("part detail keys its local saved control to the authenticated server viewe
   "@/components/header":{Header:component},
   "@/components/marketplace-user-block-button":{MarketplaceUserBlockButton:component},
   "@/components/product-gallery":{ProductGallery:component},
-  "@/components/part-passport":{PartPassport:component},
+  "@/components/listing-buyer-price":{ListingBuyerPrice:component},"@/components/part-passport":{PartPassport:component},
   "@/components/save-button":{SaveButton},
   "@/components/recently-viewed-tracker":{RecentlyViewedTracker:component},
   "@/lib/auth":{getCurrentUser:async()=>({id:"viewer-1"})},

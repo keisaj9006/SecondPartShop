@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListingBuyerPrice } from "@/components/listing-buyer-price";
 import { MapPin,ShieldCheck } from "lucide-react";
 import type { Listing } from "@/lib/types";
 import { CompatibilityBadge } from "./compatibility-badge";
@@ -15,7 +16,7 @@ export function ProductCard({item,viewerId,saved=false,contextQuery=""}:{item:Li
    <Link href={href}><h3 className="text-lg font-bold tracking-tight group-hover:underline">{item.title}</h3></Link>
    <p className="mt-1.5 text-sm text-[#63706a]">{item.oemNumber?`OEM ${item.oemNumber}`:item.partNumber??"Part number on request"}</p>
    <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-[#63706a]">{item.seller.verified&&<><ShieldCheck size={15} className="text-[#287154]"/><span className="font-semibold text-[#173c31]">Verified seller</span><span>·</span></>}<MapPin size={13}/>{item.seller.location}{typeof item.distanceMiles==="number"&&<><span>·</span><strong>{item.distanceApproximate?"~":""}{item.distanceMiles.toFixed(1)} mi away</strong></>}</div>
-   <div className="mt-5 flex flex-col gap-3 border-t border-black/8 pt-4 min-[390px]:flex-row min-[390px]:items-end min-[390px]:justify-between"><div><span className="text-2xl font-black">£{(item.pricePence/100).toLocaleString("en-GB",{minimumFractionDigits:2})}</span><p className="text-xs text-[#63706a]">{item.stock} in stock{item.collectionAvailable?" · collection available":""}</p>{item.deliveryDaysMin!==null&&item.deliveryDaysMax!==null&&<p className="mt-1 text-xs font-bold text-[#287154]">Est. delivery {item.deliveryDaysMin}–{item.deliveryDaysMax} working days</p>}</div><Link href={href} className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#173c31] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#245b49]">View part</Link></div>
+   <div className="mt-5 flex flex-col gap-3 border-t border-black/8 pt-4 min-[390px]:flex-row min-[390px]:items-end min-[390px]:justify-between"><div><ListingBuyerPrice item={item} className="text-2xl font-black"/><p className="text-xs text-[#63706a]">{item.stock} in stock{item.collectionAvailable?" · collection available":""}</p>{item.deliveryDaysMin!==null&&item.deliveryDaysMax!==null&&<p className="mt-1 text-xs font-bold text-[#287154]">Est. delivery {item.deliveryDaysMin}–{item.deliveryDaysMax} working days</p>}</div><Link href={href} className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#173c31] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#245b49]">View part</Link></div>
   </div>
  </article>;
 }

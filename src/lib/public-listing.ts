@@ -79,6 +79,7 @@ export type PublicListing = Pick<
   | "gearboxFamily"
   | "gearboxCode"
   | "condition"
+  | "buyerQuote"
   | "pricePence"
   | "shippingPence"
   | "stock"
@@ -148,6 +149,12 @@ export const toPublicListing = (listing: Listing): PublicListing => ({
   gearboxFamily: listing.gearboxFamily,
   gearboxCode: listing.gearboxCode,
   condition: listing.condition,
+  buyerQuote: listing.buyerQuote ? {
+    subtotalPence: listing.buyerQuote.subtotalPence,
+    buyerServiceFeePence: listing.buyerQuote.buyerServiceFeePence,
+    shippingPence: listing.buyerQuote.shippingPence,
+    totalPence: listing.buyerQuote.totalPence,
+  } : null,
   pricePence: listing.pricePence,
   shippingPence: listing.shippingPence,
   stock: listing.stock,

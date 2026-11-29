@@ -49,6 +49,6 @@ export function FoundingSellerApplicationForm({source="website",inviteToken="",i
 
   {state.message&&<div role="status" className={`mt-5 rounded-xl p-4 text-sm font-bold ${state.status==="error"?"bg-red-50 text-red-800":"bg-emerald-50 text-emerald-900"}`}>{state.message}</div>}
   <button disabled={pending||state.status==="success"} className="mt-5 w-full rounded-xl bg-[#173c31] px-5 py-3.5 font-black text-white disabled:opacity-60">{pending?"Submitting…":state.status==="success"?"Application received":"Apply to the Founding Seller Programme"}</button>
-  <p className="mt-3 text-xs leading-5 text-[#63706a]">Applying does not create a contract or guarantee programme acceptance. Commercial terms are confirmed separately before activation.</p>
+  <p className="mt-3 text-xs leading-5 text-[#63706a]">We review each application and confirm acceptance with the business. The pilot starts on first publication. Confirm continuation to keep the same fees after 90 days.</p>
  </form>;
 }

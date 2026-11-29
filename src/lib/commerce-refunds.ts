@@ -88,10 +88,12 @@ export async function refundTransactionCase(caseId:string){
 
  const {data:order,error:orderError}=await admin
   .from("orders")
-  .select("provider_payment_intent_id,payment_status")
+  .select("provider_payment_intent_id,payment_status,buyer_service_fee_pence")
   .eq("id",item.order_id)
   .maybeSingle();
  if(orderError||!order?.provider_payment_intent_id)return {refunded:false,reason:"payment_not_found"} as const;
+
+ if(order.buyer_service_fee_pence>0)return {refunded:false,reason:"pilot_refund_request_required"} as const;
 
  const refundPence=item.unit_price_pence*item.quantity+item.shipping_pence;
  let reversalId:string|null=item.provider_transfer_reversal_id??null;

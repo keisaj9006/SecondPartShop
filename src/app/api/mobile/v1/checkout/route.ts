@@ -115,6 +115,19 @@ export async function POST(request:Request){
  const reservation=data?.[0];
  if(error||!reservation)return mobileJson(request,{ok:false,error:knownError(error?.message??"")},409);
 
+ // Older clients can complete a legacy checkout. A new mandatory charge
+ // always requires an explicit total previously displayed to the buyer.
+ const buyerFee=reservation.total_pence-reservation.unit_price_pence*reservation.quantity-reservation.shipping_pence;
+ if((buyerFee>0||input.expectedTotalPence!==undefined)&&input.expectedTotalPence!==reservation.total_pence){
+  const cancellation=await cancelCheckoutOrder({
+   orderId:reservation.order_id,buyerId:user.id,eventType:"mobile_checkout_price_changed"
+  });
+  return mobileJson(request,{
+   ok:false,error:"price_confirmation_required",totalPence:reservation.total_pence,
+   reservationReleased:cancellation==="cancelled"
+  },409);
+ }
+
  let session:StripeCheckoutSession|null=null;
  let operation="session_create";
  try{

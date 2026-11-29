@@ -54,7 +54,7 @@ test('retry refreshes server data with pending and accessible feedback',()=>{
 
 function marketplace(error){
  const query={select(){return this;},eq(){return this;},in:async()=>({data:[],error})};
- return load('src/lib/data/marketplace.ts',{'server-only':{},'@/lib/supabase/server':{createSupabaseServerClient:async()=>({from:()=>query,rpc:async()=>({data:[],error})})},'@/lib/supabase/public-server':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/supabase/env':{isSupabaseConfigured:()=>true},'@/lib/category-tree':{},'@/lib/data/compatibility':{},'@/lib/postcode':{}});
+ return load('src/lib/data/marketplace.ts',{'server-only':{},'@/lib/supabase/server':{createSupabaseServerClient:async()=>({from:()=>query,rpc:async()=>({data:[],error})})},'@/lib/supabase/public-server':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/supabase/env':{isSupabaseConfigured:()=>true},'@/lib/category-tree':{},'@/lib/data/buyer-quotes':{getBuyerQuotes:async()=>new Map()},'@/lib/data/compatibility':{},'@/lib/postcode':{}});
 }
 for(const method of ['getSellerForOwner','getSavedPartIdsForParts'])test(`${method} preserves dashboard errors and existing callers`,async()=>{
  const api=marketplace(Error('private provider error'));

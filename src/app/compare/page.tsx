@@ -43,14 +43,14 @@ export default async function ComparePage({searchParams}:{searchParams:Promise<R
  const exact=result.data.filter(item=>normalizeComparablePartNumber(kind==="oem"?item.oemNumber??"":item.partNumber??"")===expected&&(kind==="oem"||!manufacturer||(item.manufacturer??"").toLowerCase()===manufacturer.toLowerCase()));
  const listings=await enrichListingsWithDistance(exact,filters.postcode);
  const savedIds=user?await getSavedPartIds(user.id):[];
- listings.sort((a,b)=>a.pricePence-b.pricePence);
+ listings.sort((a,b)=>(a.buyerQuote?.totalPence??Infinity)-(b.buyerQuote?.totalPence??Infinity));
 
  const preserved=new URLSearchParams();
  for(const key of ["sort","pc","collection","vehicle","vr","cv","cy","cf","ce"] as const){const value=first(params[key]);if(value)preserved.set(key,value);}
  const contextQuery=preserved.toString();
  const sellerCount=new Set(listings.map(item=>item.sellerId)).size;
  const cheapest=listings[0];
- const cheapestText=cheapest?" · from £"+(cheapest.pricePence/100).toLocaleString("en-GB",{minimumFractionDigits:2}):"";
+ const cheapestText=cheapest?.buyerQuote?" · from £"+(cheapest.buyerQuote.totalPence/100).toLocaleString("en-GB",{minimumFractionDigits:2}):"";
  const backHref="/"+(preserved.toString()?"?"+preserved.toString():"")+"#marketplace";
 
  return <><Header/><main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">

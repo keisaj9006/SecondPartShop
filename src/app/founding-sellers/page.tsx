@@ -48,8 +48,8 @@ export default async function FoundingSellersPage({searchParams}:{searchParams:P
    {[
     [FileSpreadsheet,"Free first import","We check a sample of your CSV and help you import up to 500 parts as drafts. We agree the next batch after reviewing the first."],
     [Sparkles,"Keep your sales channels","Carry on selling on eBay, on your website and in your workshop. Agree who will update your SecondPart stock when a part sells elsewhere."],
-    [ShieldCheck,"Your 90-day pilot","Your pilot starts when your first listings go live. Joining, listing and selling are free throughout the pilot."],
-    [Wrench,"You choose whether to continue","We give you at least 30 days’ notice of new terms. You decide whether to continue after the pilot."]
+    [ShieldCheck,"Your 90-day pilot","Your 90 days start when your business first publishes a listing. Joining, listing and selling are free throughout the pilot."],
+    [Wrench,"You choose whether to continue","Confirm continuation to keep the same buyer-paid fees and receive the full part price after day 90. If you pause or have not confirmed, new purchases pause at expiry. We give you at least 30 days’ notice of new terms."]
    ].map(([Icon,title,body])=><article key={String(title)} className="rounded-3xl border border-black/10 bg-white p-5"><Icon size={21} className="text-[#287154]"/><h2 className="mt-5 text-lg font-black">{String(title)}</h2><p className="mt-2 text-sm leading-6 text-[#63706a]">{String(body)}</p></article>)}
   </section>
 

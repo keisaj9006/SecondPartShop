@@ -216,3 +216,13 @@ test('pending refund persists a released-payout reversal and retry never reverse
  assert.equal(f.state.refundReadCalls,1);
  assert.equal(f.state.finalizeCalls,0);
 });
+
+for(const payoutReleased of [false,true])test('legacy entry point requires a pilot refund request before money movement, released='+payoutReleased,async()=>{
+ const f=fixture({payoutReleased});
+ f.state.order.buyer_service_fee_pence=149;
+ const result=await f.refund();
+ assert.equal(result.reason,'pilot_refund_request_required');
+ assert.equal(f.state.refundCreateCalls,0);
+ assert.equal(f.state.reversalCalls,0);
+ assert.equal(f.state.finalizeCalls,0);
+});

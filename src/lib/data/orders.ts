@@ -9,6 +9,8 @@ type BuyerOrderRow={
  status:string;
  payment_status:string;
  total_pence:number;
+ buyer_service_fee_pence:number;
+ refunded_pence:number;
  currency:string;
  created_at:string;
  order_items:Array<{
@@ -84,7 +86,7 @@ export async function getBuyerOrdersPage(profileId:string,options:{offset?:numbe
  const supabase=await createSupabaseServerClient();
  const {data,error}=await supabase
   .from("orders")
-  .select("id,status,payment_status,total_pence,currency,created_at,order_items(id,part_id,quantity,unit_price_pence,shipping_pence,delivery_method,fulfilment_status,payout_status,tracking_carrier,tracking_number,buyer_received_at,release_eligible_at,funds_released_at,parts(title,slug),sellers(business_name,slug))")
+  .select("id,status,payment_status,total_pence,buyer_service_fee_pence,refunded_pence,currency,created_at,order_items(id,part_id,quantity,unit_price_pence,shipping_pence,delivery_method,fulfilment_status,payout_status,tracking_carrier,tracking_number,buyer_received_at,release_eligible_at,funds_released_at,parts(title,slug),sellers(business_name,slug))")
   .eq("buyer_id",profileId)
   .order("created_at",{ascending:false})
   .order("id",{ascending:false})
@@ -100,6 +102,8 @@ export async function getBuyerOrdersPage(profileId:string,options:{offset?:numbe
    status:raw.status,
    paymentStatus:raw.payment_status,
    totalPence:raw.total_pence,
+   buyerServiceFeePence:raw.buyer_service_fee_pence,
+   refundedPence:raw.refunded_pence,
    currency:raw.currency,
    createdAt:raw.created_at,
    items:(raw.order_items??[]).flatMap(item=>{
@@ -138,7 +142,7 @@ export async function getBuyerOrderById(profileId:string,orderId:string):Promise
  const supabase=await createSupabaseServerClient();
  const {data,error}=await supabase
   .from("orders")
-  .select("id,status,payment_status,total_pence,currency,created_at,order_items(id,part_id,quantity,unit_price_pence,shipping_pence,delivery_method,fulfilment_status,payout_status,tracking_carrier,tracking_number,buyer_received_at,release_eligible_at,funds_released_at,parts(title,slug),sellers(business_name,slug))")
+  .select("id,status,payment_status,total_pence,buyer_service_fee_pence,refunded_pence,currency,created_at,order_items(id,part_id,quantity,unit_price_pence,shipping_pence,delivery_method,fulfilment_status,payout_status,tracking_carrier,tracking_number,buyer_received_at,release_eligible_at,funds_released_at,parts(title,slug),sellers(business_name,slug))")
   .eq("id",orderId)
   .eq("buyer_id",profileId)
   .maybeSingle();
@@ -151,6 +155,8 @@ export async function getBuyerOrderById(profileId:string,orderId:string):Promise
   status:raw.status,
   paymentStatus:raw.payment_status,
   totalPence:raw.total_pence,
+   buyerServiceFeePence:raw.buyer_service_fee_pence,
+   refundedPence:raw.refunded_pence,
   currency:raw.currency,
   createdAt:raw.created_at,
   items:(raw.order_items??[]).flatMap(item=>{

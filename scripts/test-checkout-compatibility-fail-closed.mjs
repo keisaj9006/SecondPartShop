@@ -106,8 +106,8 @@ function webHarness(){
  return {api:exports,calls};
 }
 
-function mobileHarness(){
- const calls={rpc:0,stripe:0,reported:[]};
+function mobileHarness(total=1000){
+ const calls={rpc:0,stripe:0,cancel:0,reported:[]};
  const exports={};
  const supabase={
   from(table){
@@ -133,7 +133,7 @@ function mobileHarness(){
     shipping_pence:0,
     platform_fee_pence:0,
     seller_net_pence:1000,
-    total_pence:1000,
+    total_pence:total,
     checkout_expires_at:"2026-09-18T15:00:00Z"
    }],error:null};
   }
@@ -160,7 +160,7 @@ function mobileHarness(){
    };
    if(name==="@/lib/checkout-lifecycle")return {
     async attachCheckoutSession(){return "https://checkout.stripe.test/session";},
-    async cancelCheckoutOrder(){return "cancelled";}
+    async cancelCheckoutOrder(){calls.cancel++;return "cancelled";}
    };
    if(name==="@/lib/identifiers")return {
     isUuid(value){return /^[0-9a-f-]{36}$/i.test(value);}
@@ -198,6 +198,7 @@ function mobileHarness(){
 test("web checkout fails closed when selected-vehicle compatibility cannot be verified",async()=>{
  const {api,calls}=webHarness();
  const form=new FormData();
+ form.set("quotedTotalPence","1000");
  form.set("partId","aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
  form.set("quantity","1");
  form.set("deliveryMethod","shipping");
@@ -237,4 +238,18 @@ test("mobile checkout fails closed when selected-vehicle compatibility cannot be
  assert.equal(calls.reported.length,1);
  assert.equal(calls.reported[0].component,"checkout");
  assert.equal(calls.reported[0].event,"mobile_checkout_compatibility_check_failed");
+});
+
+for(const [shown,total,allowed] of [
+ [undefined,1149,false],[1000,1149,false],[1149,1149,true],[undefined,1000,true],[1100,1000,false]
+])test('mobile price confirmation '+shown+' against reservation '+total,async()=>{
+ const {api,calls}=mobileHarness(total);
+ const request=new Request('https://secondpart.test/api/mobile/v1/checkout',{
+  method:'POST',body:JSON.stringify({partId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',expectedTotalPence:shown})
+ });
+ const response=await api.POST(request);
+ assert.equal(response.status,allowed?201:409);
+ assert.equal(calls.stripe,allowed?1:0);
+ assert.equal(calls.cancel,allowed?0:1);
+ if(!allowed)assert.equal((await response.json()).error,'price_confirmation_required');
 });

@@ -21,6 +21,7 @@ type PayoutItem={
  order_id:string;
  seller_id:string;
  seller_net_pence:number;
+ seller_refunded_before_transfer_pence:number;
  payout_status:string;
  release_eligible_at:string|null;
  funds_released_at:string|null;
@@ -28,6 +29,10 @@ type PayoutItem={
  payout_rollback_required:boolean;
  provider_transfer_reversal_id:string|null;
 };
+
+function transferableItem(row:PayoutItem):PayoutItem{
+ return {...row,seller_net_pence:row.seller_net_pence-(row.seller_refunded_before_transfer_pence??0)};
+}
 
 type PayoutSafety={
  safe:boolean;
@@ -69,7 +74,7 @@ async function loadPayoutSafety(admin:AdminClient,item:PayoutItem):Promise<Payou
  const sellerTransferReady=Boolean(payment?.provider_account_id&&payment.transfers_enabled&&payment.onboarding_status==="complete");
  const due=Boolean(item.release_eligible_at&&new Date(item.release_eligible_at).getTime()<=Date.now());
  const safe=Boolean(
-  order?.payment_status==="paid"&&
+  (order?.payment_status==="paid"||(order?.payment_status==="partially_refunded"&&item.seller_refunded_before_transfer_pence>0))&&
   order.provider_charge_id&&
   sellerTransferReady&&
   item.seller_net_pence>0&&
@@ -195,7 +200,7 @@ async function markReleased(
 
  const safeToRetryFinalize=
   latest?.payout_status==="releasing"&&
-  latestOrder?.payment_status==="paid"&&
+  (latestOrder?.payment_status==="paid"||(latestOrder?.payment_status==="partially_refunded"&&item.seller_refunded_before_transfer_pence>0))&&
   activeCases===0&&
   !latest.payout_rollback_required&&
   latest.provider_transfer_id===transferId;
@@ -310,11 +315,11 @@ export async function releaseDuePayoutItem(orderItemId:string){
 
  const {data:itemRow,error:itemError}=await admin
   .from("order_items")
-  .select("id,order_id,seller_id,seller_net_pence,payout_status,release_eligible_at,funds_released_at,provider_transfer_id,payout_rollback_required,provider_transfer_reversal_id")
+  .select("id,order_id,seller_id,seller_net_pence,seller_refunded_before_transfer_pence,payout_status,release_eligible_at,funds_released_at,provider_transfer_id,payout_rollback_required,provider_transfer_reversal_id")
   .eq("id",orderItemId)
   .maybeSingle();
  if(itemError||!itemRow)return {released:false,reason:"item_not_found"} as const;
- const item=itemRow as PayoutItem;
+ let item=transferableItem(itemRow);
 
  if(item.funds_released_at||item.payout_status==="released")return {released:true,reason:"already_released"} as const;
 
@@ -333,7 +338,13 @@ export async function releaseDuePayoutItem(orderItemId:string){
   const {data:claimed,error:claimError}=await admin.rpc("claim_order_item_payout_release",{p_order_item_id:item.id});
   if(claimError)throw claimError;
   if(!claimed)return {released:false,reason:"not_due"} as const;
-  item.payout_status="releasing";
+  // A refund can finish between the initial read and the serialised release claim.
+  const {data:locked,error:readError}=await admin.from("order_items")
+   .select("id,order_id,seller_id,seller_net_pence,seller_refunded_before_transfer_pence,payout_status,release_eligible_at,funds_released_at,provider_transfer_id,payout_rollback_required,provider_transfer_reversal_id")
+   .eq("id",orderItemId).maybeSingle();
+  if(readError||!locked)throw new Error("The claimed transfer could not be re-read.");
+  item=transferableItem(locked);
+  if(item.funds_released_at||item.payout_status==="released")return {released:true,reason:"already_released"} as const;
  }
 
  if(item.payout_status!=="releasing")return {released:false,reason:"not_due"} as const;
@@ -348,7 +359,7 @@ export async function releaseDuePayouts(limit=100){
 
  const {data:rollbackRows,error:rollbackError}=await admin
   .from("order_items")
-  .select("id,order_id,seller_id,seller_net_pence,payout_status,release_eligible_at,funds_released_at,provider_transfer_id,payout_rollback_required,provider_transfer_reversal_id")
+  .select("id,order_id,seller_id,seller_net_pence,seller_refunded_before_transfer_pence,payout_status,release_eligible_at,funds_released_at,provider_transfer_id,payout_rollback_required,provider_transfer_reversal_id")
   .eq("payout_rollback_required",true)
   .not("provider_transfer_id","is",null)
   .limit(safeLimit);
@@ -360,7 +371,7 @@ export async function releaseDuePayouts(limit=100){
  for(const row of rollbackRows??[]){
   processed.add(row.id);
   try{
-   const done=await completePendingPayoutRollback(admin,row as PayoutItem);
+   const done=await completePendingPayoutRollback(admin,transferableItem(row));
    if(done)rollbacksCompleted+=1;else rollbacksDeferred+=1;
   }catch{
    rollbacksDeferred+=1;

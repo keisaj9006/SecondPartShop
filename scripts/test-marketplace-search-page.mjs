@@ -16,7 +16,7 @@ function harness({rows=Array.from({length:25},(_,i)=>({part_id:`part-${i}`,confi
  return Promise.resolve({error:null,data:table==='part_images'?[]:[...query.ids].reverse().filter(id=>!missing.includes(id)).map(id=>({id,seller_id:'seller',categories:{id:'category',search_terms:[]},sellers:{id:'seller'}}))}).then(resolve);
  }};return query;
  }};
- return {calls,...load({'server-only':{},'@/lib/supabase/server':{createSupabaseServerClient:async()=>client},'@/lib/supabase/public-server':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/supabase/env':{isSupabaseConfigured:()=>true},'@/lib/category-tree':{},'@/lib/data/compatibility':{compatibilityInfo:level=>({level}),getCompatibilityMap(){throw Error('broad compatibility call');}},'@/lib/postcode':{lookupPostcodeLocation:async postcode=>postcode==='INVALID'?null:{latitude:51,longitude:0}}})};
+ return {calls,...load({'server-only':{},'@/lib/supabase/server':{createSupabaseServerClient:async()=>client},'@/lib/supabase/public-server':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/supabase/env':{isSupabaseConfigured:()=>true},'@/lib/category-tree':{},'@/lib/data/buyer-quotes':{getBuyerQuotes:async()=>new Map()},'@/lib/data/compatibility':{compatibilityInfo:level=>({level}),getCompatibilityMap(){throw Error('broad compatibility call');}},'@/lib/postcode':{lookupPostcodeLocation:async postcode=>postcode==='INVALID'?null:{latitude:51,longitude:0}}})};
 }
 for(const context of [{},{catalogueVariant:'variant',catalogueYear:2020},{vehicle:'legacy'},{sort:'distance',postcode:'SW1A1AA'},{catalogueVariant:'variant',catalogueYear:2020,sort:'distance',postcode:'SW1A1AA'}]){
  test(`search uses one bounded page RPC and preserves hydration order ${JSON.stringify(context)}`,async()=>{

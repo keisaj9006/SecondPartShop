@@ -29,6 +29,8 @@ const knownMessage=(message:string)=>{
 };
 
 export async function startCheckout(_previous:ActionState,formData:FormData):Promise<ActionState>{
+ const quotedTotal=formData.get("quotedTotalPence");
+ const quotedTotalPence=typeof quotedTotal==="string"&&/^\d+$/.test(quotedTotal)?Number(quotedTotal):NaN;
  const partId=String(formData.get("partId")??"");
  const requestedReturnTo=String(formData.get("returnTo")??"").trim().slice(0,2000);
  const quantity=Math.floor(Number(formData.get("quantity")??1));
@@ -47,6 +49,7 @@ export async function startCheckout(_previous:ActionState,formData:FormData):Pro
  if(!(["shipping","collection"] as string[]).includes(deliveryMethod))return {status:"error",message:"Choose shipping or collection."};
  if(!garageVehicleId&&vehicleVariantId&&(!isUuid(vehicleVariantId)||!Number.isInteger(vehicleYear)))return {status:"error",message:"Re-select your vehicle before checkout."};
  if(!garageVehicleId&&vehicleEngineText&&!Number.isInteger(vehicleEngine))return {status:"error",message:"The selected vehicle engine is invalid."};
+ if(!Number.isSafeInteger(quotedTotalPence))return {status:"error",message:"Refresh the listing to check the current order total."};
  if(!isStripeCheckoutConfigured())return {status:"error",message:"Marketplace checkout is not enabled yet."};
 
  const user=await requireUser("/account");
@@ -120,6 +123,10 @@ export async function startCheckout(_previous:ActionState,formData:FormData):Pro
  if(error||!reservation)return {status:"error",message:knownMessage(error?.message??"")};
 
  let checkoutUrl:string|null=null;
+ if(reservation.total_pence!==quotedTotalPence){
+  const cancellation=await cancelCheckoutOrder({orderId:reservation.order_id,buyerId:user.id,eventType:"checkout_price_changed"});
+  return {status:"error",message:cancellation==="cancelled"?"The price has changed. Refresh the listing to review your new total.":"The price has changed. Check Purchases for the reservation before trying again."};
+ }
  let session:StripeCheckoutSession|null=null;
  let operation="session_create";
  try{
