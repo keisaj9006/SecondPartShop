@@ -1159,6 +1159,7 @@ export type Database = {
           shipping_name: string | null
           shipping_pence: number
           status: string
+          buyer_service_fee_pence: number
           subtotal_pence: number
           total_pence: number
           updated_at: string
@@ -1182,6 +1183,7 @@ export type Database = {
           shipping_name?: string | null
           shipping_pence?: number
           status?: string
+          buyer_service_fee_pence?: number
           subtotal_pence?: number
           total_pence: number
           updated_at?: string
@@ -1205,6 +1207,7 @@ export type Database = {
           shipping_name?: string | null
           shipping_pence?: number
           status?: string
+          buyer_service_fee_pence?: number
           subtotal_pence?: number
           total_pence?: number
           updated_at?: string
