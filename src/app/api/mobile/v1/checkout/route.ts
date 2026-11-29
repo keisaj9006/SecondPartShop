@@ -125,6 +125,8 @@ export async function POST(request:Request){
    partSlug:part.slug,
    quantity:reservation.quantity,
    unitPricePence:reservation.unit_price_pence,
+   totalPence:reservation.total_pence,
+   platformFeePence:reservation.platform_fee_pence,
    shippingPence:reservation.shipping_pence,
    deliveryMethod:deliveryMethod as "shipping"|"collection",
    customerEmail:user.email,

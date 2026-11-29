@@ -136,7 +136,7 @@ export async function getCommerceE2EDiagnostic(orderId:string):Promise<CommerceE
  const admin=createSupabaseAdminClient();
  const {data:order,error:orderError}=await admin
   .from("orders")
-  .select("id,status,payment_status,total_pence,subtotal_pence,shipping_pence,platform_fee_pence,currency,payment_provider,provider_checkout_session_id,provider_payment_intent_id,provider_charge_id,paid_at,created_at,refunded_pence")
+  .select("id,status,payment_status,total_pence,subtotal_pence,shipping_pence,buyer_service_fee_pence,platform_fee_pence,currency,payment_provider,provider_checkout_session_id,provider_payment_intent_id,provider_charge_id,paid_at,created_at,refunded_pence")
   .eq("id",orderId)
   .maybeSingle();
  if(orderError)throw orderError;
@@ -178,7 +178,7 @@ export async function getCommerceE2EDiagnostic(orderId:string):Promise<CommerceE
  const expectedSubtotal=rawItems.reduce((sum,row)=>sum+row.unit_price_pence*row.quantity,0);
  const expectedShipping=rawItems.reduce((sum,row)=>sum+row.shipping_pence,0);
  const expectedFees=rawItems.reduce((sum,row)=>sum+row.platform_fee_pence,0);
- const amountsMatch=order.subtotal_pence===expectedSubtotal&&order.shipping_pence===expectedShipping&&order.platform_fee_pence===expectedFees&&order.total_pence===expectedSubtotal+expectedShipping;
+ const amountsMatch=order.subtotal_pence===expectedSubtotal&&order.shipping_pence===expectedShipping&&order.platform_fee_pence===expectedFees&&order.total_pence===expectedSubtotal+expectedShipping+order.buyer_service_fee_pence;
  orderChecks.push(check("amount_integrity","Order amount snapshot is internally consistent",rawItems.length&&amountsMatch?"pass":"fail",amountsMatch?"Item totals, shipping and platform fees reconcile with the order snapshot.":"Order and item monetary snapshots do not reconcile."));
 
  const settled=paymentHasSettled(order.payment_status);

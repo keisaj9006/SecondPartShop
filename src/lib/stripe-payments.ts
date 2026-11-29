@@ -108,6 +108,8 @@ export async function createCheckoutSession(input:{
  partSlug:string;
  quantity:number;
  unitPricePence:number;
+ totalPence:number;
+ platformFeePence:number;
  shippingPence:number;
  deliveryMethod:"shipping"|"collection";
  customerEmail?:string|null;
@@ -140,6 +142,19 @@ export async function createCheckoutSession(input:{
   append(body,"line_items[1][price_data][product_data][name]","Delivery");
   append(body,"line_items[1][price_data][unit_amount]",input.shippingPence);
   append(body,"line_items[1][quantity]",1);
+ }
+
+ const goodsAndDelivery = input.unitPricePence * input.quantity + input.shippingPence;
+ const buyerFee = input.totalPence - goodsAndDelivery;
+ if (!Number.isSafeInteger(buyerFee) || buyerFee < 0 || (buyerFee > 0 && buyerFee !== input.platformFeePence)) {
+  throw new Error("Order total does not reconcile with reserved amounts.");
+ }
+ if (buyerFee > 0) {
+  const index = input.shippingPence > 0 ? 2 : 1;
+  append(body,`line_items[${index}][price_data][currency]`,"gbp");
+  append(body,`line_items[${index}][price_data][product_data][name]`,"SecondPart service fee");
+  append(body,`line_items[${index}][price_data][unit_amount]`,buyerFee);
+  append(body,`line_items[${index}][quantity]`,1);
  }
 
  const session=await stripeV1<StripeCheckoutSession>("/v1/checkout/sessions",{method:"POST",body,headers:{"Idempotency-Key":`secondpart-checkout-${input.orderId}`}});

@@ -22,7 +22,7 @@ function adapter(fetch,env={}){
  });
  return exports;
 }
-const input={orderId:"qa-order",partTitle:"QA TEST PART",partSlug:"qa-part",quantity:1,unitPricePence:1250,shippingPence:0,deliveryMethod:"shipping",expiresAt:"2026-09-12T12:00:00Z"};
+const input={orderId:"qa-order",partTitle:"QA TEST PART",partSlug:"qa-part",quantity:1,unitPricePence:1250,totalPence:1250,platformFeePence:125,shippingPence:0,deliveryMethod:"shipping",expiresAt:"2026-09-12T12:00:00Z"};
 test("Internal QA checkout fails closed unless the credential and attestation are test mode",async()=>{
  const runtime={
   NEXT_PUBLIC_SITE_URL:"https://second-part-shop-git-rebuild-nextjs-joannakwapis11-5369.vercel.app",
@@ -110,4 +110,19 @@ for(const payload of [{},{id:''},{id:123},null])test("malformed successful creat
 test('dispute reversal carries exact recoverable correlation without changing other reversals',async()=>{
  const api=adapter(async(url,init)=>{assert.equal(url,'https://api.stripe.com/v1/transfers/tr_fixture/reversals');assert.equal(init.body.get('amount'),'500');assert.equal(init.body.get('metadata[secondpart_dispute_id]'),'dp_fixture');assert.equal(init.headers.get('Idempotency-Key'),'secondpart-provider-dispute-reversal-dp_fixture');return {ok:true,json:async()=>({id:'trr_fixture',amount:500})};});
  await api.reverseSellerTransfer('tr_fixture',500,'secondpart-provider-dispute-reversal-dp_fixture','dp_fixture');
+});
+
+for (const shipping of [0, 1000]) test("pilot fee is separate and charged once, shipping "+shipping, async () => {
+ const api=adapter(async (_url, {body}) => {
+  const slot=shipping ? 2 : 1;
+  assert.equal(body.get(`line_items[${slot}][price_data][product_data][name]`),"SecondPart service fee");
+  assert.equal(body.get(`line_items[${slot}][price_data][unit_amount]`),"990");
+  assert.equal(body.get(`line_items[${slot}][quantity]`),"1");
+  return {ok:true,json:async()=>({id:"cs_test_pilot"})};
+ });
+ await api.createCheckoutSession({...input, quantity:2, unitPricePence:15000, shippingPence:shipping, totalPence:30990+shipping, platformFeePence:990});
+});
+test("inconsistent service fee is rejected before provider contact", async () => {
+ const api=adapter(()=>assert.fail("unexpected provider request"));
+ await assert.rejects(api.createCheckoutSession({...input,totalPence:2000}),/does not reconcile/);
 });
